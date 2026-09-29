@@ -1,17 +1,27 @@
 # Commands
 
+Data in quotes are strings, otherwise it's evaluated as a float/int. We can also support true/false.
+Format for <props>: :<key1> <val1> :<key2> <val2>...
+Format for <keys>: :<key1> :<key2>...
+
 ## Data Manipulation
 
 ### Syntax for creating a new node
-    (createNode :label [<label>] :props {<props>})
+:props is optional
+
+    (createNode :id <identifier> :props (<props>))
 
 ### Syntax for creating a new relationship between nodes
-    (createRelation :from <identifier 1> :to <identifier 2> :label [<label>] :props {<props>})
+:props is optional
+
+    (createRelation :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
 
 ### Update properties
-    (updateNode :id <identifier> :props {<props>})
+Each update must use at least one of :props or :rem
 
-    (updateRelation :id <identifier> :props {<props>})
+    (updateNode :id <identifier> :props (<props>) :rem (<keys>))
+
+    (updateRelation :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>) :rem (<keys>))
 
 ### Delete node 
 Node deletion cascades, and deletes all invalid relations
@@ -19,10 +29,35 @@ Node deletion cascades, and deletes all invalid relations
     (deleteNode :id <identifier>) 
 
 ### Delete relation
-    (deleteRelation :id <identifier>)
+    (deleteRelation :from <identifier 1> :to <identifier 2> :rel <relation>)
 
 ## Data Querying
-### Query commmand
+
+### Standalone Queries
+These commands can execute directly at the top level, and can also be used as the initial match command in a pipeline.
+
+#### Match nodes 
+Gets all nodes that match specified properties. :where finds exact key-value pairs. No arguments (matchNodes) results in returning every node.
+
+    (matchNodes :where (<props>))
+
+Gets one node
+
+    (getNode :id <identifier>)
+
+#### Find shortest path
+Gets all nodes in the path between from and to
+
+    (path :from <identifier 1> :to <identifier 2>)
+
+#### Neighbors
+View node and all connections wihtin X hops. :depth defaults to 1.
+
+    (neighbors :id <identifier> :depth <depth>)
+
+### Combinable Queries
+
+#### Query commmand
 the Query command takes as a first argument a command that returns 1 or more nodes, then any number of modifiers that take 1 or more nodes and return 1 or more nodes.
 
     (query <match command> [<modifier>])
@@ -30,45 +65,30 @@ the Query command takes as a first argument a command that returns 1 or more nod
 Usage:
 
     (query
-        (matchNodes :label <label> :where {<props>})
-        (relatives :from <label> :direction <in|out> :label <label>)
-        (filter :props {<props>})
-        (return :propNames [<propName>])
+        (matchNodes :where (<props>))
+        (relatives :direction <in|out> :rel <relation>)
+        (filter :where (<props>))
+        (return :props (<keys>))
     )
 
-### Match nodes 
-Gets all nodes that match label and props
+#### Pipeline Modifiers
 
-    (matchNodes :label <label> :where {<props>})
+##### Get related nodes
+Gets all nodes that have relationship of label. :depth defaults to 1.
 
-Gets one node
+    (relatives :direction <in|out> :rel <relation> :depth <depth>)
 
-    (getNode :id <identifier>)
+##### Filter
 
-### Get related nodes
-Gets all nodes that have relationship of label
+    (filter :where (<props>))
 
-    (relatives :from <identifier> :direction <in|out> :label <label> :depth <depth=1>)
+##### Query output
+Return the selected props for all matched nodes. If omitted at the end of a (query), the full object is returned.
 
-### Filter 
-
-    (filter :props {<props>})
-
-### Query output
-return the selected props for all nodes
-
-    (return :propNames [<propName>])
-
-### Find shortest path
-Gets all nodes in the path between from and to
-
-    (path :from <identifier 1> :to <identifier 2>)
-
-
-View node and all connections wihtin X hops
-Find the shortest path from one node to another
+    (return :props (<keys>))
 
 ## Other
-Clean up dead records (VACCUM/COMPACT)
-USE <database> (two files contained within a folder?)
-EXECUTE <file>
+(compact): cleans up tombstones
+(use :path <database path>): switch target database
+(execute :path <query file path>): executes script
+(dump): prints the entire graph
