@@ -92,3 +92,4 @@ Return the selected props for all matched nodes. If omitted at the end of a (que
 (use :path <database path>): switch target database
 (execute :path <query file path>): executes script
 (dump): prints the entire graph
+(help): displays list of commands

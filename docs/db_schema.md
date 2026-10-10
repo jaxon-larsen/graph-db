@@ -47,7 +47,7 @@ type Edge struct {
 
 type GraphDB struct {
     Nodes    map[string]*Node
-    OutEdges map[string]map[string]map[string]*Edge // [source][rel][target]
-    InEdges  map[string]map[string]map[string]*Edge // [target][rel][source]
+    OutEdges map[string][]*Edge // [source] -> []*Edge
+    InEdges  map[string][]*Edge // [target] -> []*Edge
 }
 ```
