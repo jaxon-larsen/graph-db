@@ -2,45 +2,52 @@
 
 ## Nodes
 - Stored in `nodes.txt`
-- `Name/ID (string)|Label (string)|Attributes (list of maps, comma-separated)`
-- 
+- Format: `+<ID>|<Attributes JSON>`
+- Example: `+Bob|{"hair":"brown","eyes":"green"}`
 
 ## Edges
 - Stored in `edges.txt`
-- `Start Name/ID (string)|End Name/ID (string)|Relationship (string)|Attributes (list of maps, comma-separated)`
+- Format: `+<Source ID>|<Target ID>|<Relationship>|<Attributes JSON>`
+- Example: `+Bob|Alice|Hatred|{"weight":999}`
 
-## CRUD
-Adding or updating adds a line to the end of the file:
-`+Bob|Person|hair=brown,eyes=green`
-`+Bob|Alice|Hatred|weight=999`
-Whatever option is at the bottom is the updated version.
-Maybe these are stored in-memory as a map?
+## CRUD and Persistence
 
-Removing something will append a "tombstone" to the end of the file:
-`-Bob`
-`-Alice|Bob`
+### Appends & Updates
+- Adding or updating appends a line to the end of the file:
+  - Node update: `+Bob|{"hair":"brown","eyes":"green"}`
+  - Edge update: `+Bob|Alice|Hatred|{"weight":999}`
+- The latest record is the one that's applied.
 
-On exit or the running of the vacuum command, those tombstones and updated records will be reconciled, that only the most recent version persists.
+### Deletions & Tombstones
+- Deleting an entity appends a tombstone to the file:
+  - Node tombstone: `-Bob` (in `nodes.txt`)
+  - Edge tombstone: `-Bob|Alice|Hatred` (in `edges.txt`)
 
-## In-Memory
+### Cascade Deletion
+- When a node is deleted (`deleteNode :id <ID>`):
+  - In-memory: The node and all edges (in `OutEdges` and `InEdges`) are immediately deleted.
+  - Disk: Only `-<ID>` is appended to `nodes.txt`. Edge tombstones are not written to `edges.txt`.
+  - On startup: `nodes.txt` is loaded before `edges.txt`. Any edge whose source or target node is not present in memory is discarded.
+  - The `compact` command does a similar thing, removing all tombstones, obsolete updates, and dangling edges.
+
+## In-Memory Structures
+
 ```go
 type Node struct {
-    Name  string
-    Label string
-    Attrs map[string]string
+    ID    string
+    Attrs map[string]any
 }
 
 type Edge struct {
     Source string
     Target string
     Rel    string
-    Attrs  map[string]string
+    Attrs  map[string]any
 }
 
 type GraphDB struct {
-    Nodes map[string]*Node
-    LabelIndex map[string]map[string]struct{}
-    OutEdges map[string]map[string]map[string]Edge
-    InEdges map[string]map[string]map[string]Edge
+    Nodes    map[string]*Node
+    OutEdges map[string]map[string]map[string]*Edge // [source][rel][target]
+    InEdges  map[string]map[string]map[string]*Edge // [target][rel][source]
 }
 ```
