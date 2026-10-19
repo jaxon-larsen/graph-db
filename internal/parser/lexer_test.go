@@ -14,10 +14,10 @@ func TestTokenize(t *testing.T) {
 	}{
 		{
 			name:  "Basic command",
-			input: "(createNode :id 123)",
+			input: "(addNode :id 123)",
 			expected: []Token{
 				{Type: TokenLParen, Value: "("},
-				{Type: TokenSymbol, Value: "createNode"},
+				{Type: TokenSymbol, Value: "addNode"},
 				{Type: TokenKeyword, Value: ":id"},
 				{Type: TokenNumber, Value: "123"},
 				{Type: TokenRParen, Value: ")"},

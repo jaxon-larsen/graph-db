@@ -5,62 +5,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/jaxon-larsen/graph_db/internal/graph"
 )
 
-type Node struct {
-	ID    string
-	Attrs map[string]any
-}
-
-type Edge struct {
-	Source string
-	Target string
-	Rel    string
-	Attrs  map[string]any
-}
-
-type GraphDB struct {
-	Path     string
-	Nodes    map[string]*Node
-	OutEdges map[string][]*Edge
-	InEdges  map[string][]*Edge
-}
-
 type Session struct { // Used to switch which DB is active in the CLI
-	DB *GraphDB
-}
-
-func (db *GraphDB) addNode(id string, attrs map[string]any) error {
-	return nil
-}
-
-func (db *GraphDB) addEdge(source, target, rel string, attrs map[string]any) error {
-	return nil
-}
-
-func (db *GraphDB) updateNode(id string, props map[string]any, remKeys []string) error {
-	return nil
-}
-
-func (db *GraphDB) updateEdge(source, target, rel string, props map[string]any, remKeys []string) error {
-	return nil
-}
-
-func (db *GraphDB) deleteNode(id string) error {
-	return nil
-}
-
-func (db *GraphDB) deleteEdge(source, target, rel string) error {
-	return nil
-}
-
-func newGraph(path string) *GraphDB {
-	return &GraphDB{
-		Path:     path,
-		Nodes:    make(map[string]*Node),
-		OutEdges: make(map[string][]*Edge),
-		InEdges:  make(map[string][]*Edge),
-	}
+	DB *graph.GraphDB
 }
 
 func (s *Session) processCommand(cmd string) error {
@@ -80,23 +30,43 @@ func (s *Session) processCommand(cmd string) error {
 }
 
 func isBalanced(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	if !strings.HasPrefix(trimmed, "(") {
+		return false
+	}
+
 	count := 0
 	quotes := false
-	for _, ch := range s {
-		switch ch {
-		case '"':
+	escaped := false
+
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if ch == '\\' {
+			escaped = true
+			continue
+		}
+		if ch == '"' {
 			quotes = !quotes
-		case '(':
-			if !quotes {
+			continue
+		}
+		if !quotes {
+			switch ch {
+			case '(':
 				count++
-			}
-		case ')':
-			if !quotes {
+			case ')':
 				count--
+				if count < 0 {
+					return false
+				}
 			}
 		}
 	}
-	return count <= 0 && strings.HasPrefix(strings.TrimSpace(s), "(")
+
+	return count == 0 && !quotes
 }
 
 func main() {
@@ -140,5 +110,9 @@ func main() {
 			}
 			buffer.Reset()
 		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		fmt.Println("Error reading input:", err)
 	}
 }
