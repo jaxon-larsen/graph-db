@@ -51,14 +51,14 @@ Gets all nodes in the path between from and to
     (path :from <identifier 1> :to <identifier 2>)
 
 #### Neighbors
-View node and all connections wihtin X hops. :depth defaults to 1.
+View node and all connections within X hops. :depth defaults to 1.
 
     (neighbors :id <identifier> :depth <depth>)
 
 ### Combinable Queries
 
-#### Query commmand
-the Query command takes as a first argument a command that returns 1 or more nodes, then any number of modifiers that take 1 or more nodes and return 1 or more nodes.
+#### Query command
+The `query` command takes as a first argument a command that returns 1 or more nodes, then any number of modifiers that take 1 or more nodes and return 1 or more nodes.
 
     (query <match command> [<modifier>])
 
@@ -66,7 +66,7 @@ Usage:
 
     (query
         (matchNodes :where (<props>))
-        (relatives :direction <in|out> :rel <relation>)
+        (relatives :direction <in|out> :rel <relation> :where (<edge-props>))
         (filter :where (<props>))
         (return :props (<keys>))
     )
@@ -74,9 +74,9 @@ Usage:
 #### Pipeline Modifiers
 
 ##### Get related nodes
-Gets all nodes that have relationship of label. :depth defaults to 1.
+Gets all nodes that have relationships matching `:rel` and optional edge property filters `:where`. `:depth` defaults to 1.
 
-    (relatives :direction <in|out> :rel <relation> :depth <depth>)
+    (relatives :direction <in|out> :rel <relation> :where (<props>) :depth <depth>)
 
 ##### Filter
 
