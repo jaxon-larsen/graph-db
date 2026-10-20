@@ -9,7 +9,7 @@ func parse(tokens []Token) ([]*Node, error) {
 	for index < len(tokens) {
 		node, error := parseExpression(tokens, &index)
 		if error != nil {
-			return nil, fmt.Errorf("Parse error %w", error)
+			return nil, error
 		}
 		commands = append(commands, node)
 	}
@@ -22,14 +22,19 @@ func parseExpression(tokens []Token, index *int) (*Node, error) {
 
 	if token.Type == TokenLParen {
 		*index++ // Consume '('
+
 		node := &Node{Type: NodeList}
 
-		for tokens[*index].Type != TokenRParen {
+		for *index < len(tokens) && tokens[*index].Type != TokenRParen {
 			child, error := parseExpression(tokens, index)
 			if error != nil {
 				return nil, error
 			}
 			node.Children = append(node.Children, child)
+		}
+
+		if *index >= len(tokens) {
+			return nil, fmt.Errorf("Error Unexpected EOF")
 		}
 
 		*index++ // Consume ')'
@@ -38,7 +43,8 @@ func parseExpression(tokens []Token, index *int) (*Node, error) {
 
 	if token.Type == TokenRParen {
 		*index++
-		return nil, fmt.Errorf("Error unexpected token ')'")
+		// every left paren should consume its matching right paren, so any left over is an error
+		return nil, fmt.Errorf("Error unexpected token ')' without matching '('")
 	}
 
 	if token.Type == TokenSymbol {

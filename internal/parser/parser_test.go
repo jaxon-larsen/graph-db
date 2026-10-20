@@ -8,7 +8,7 @@ import (
 func TestParse(t *testing.T) {
 	tests := []struct {
 		name        string
-		input      []Token
+		input       []Token
 		expected    []*Node
 		expectError bool
 	}{
@@ -65,6 +65,14 @@ func TestParse(t *testing.T) {
 			name: "error on unexpected closing parenthesis at root level",
 			input: []Token{
 				{Type: TokenRParen, Value: ")"},
+			},
+			expectError: true,
+		},
+		{
+			name: "Unexpected EOF",
+			input: []Token{
+				{Type: TokenLParen, Value: "("},
+				{Type: TokenKeyword, Value: ":test"},
 			},
 			expectError: true,
 		},
