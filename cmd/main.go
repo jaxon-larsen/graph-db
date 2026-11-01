@@ -26,6 +26,19 @@ func (s *Session) processCommand(cmd string) error {
 	if s.DB == nil && !strings.HasPrefix(cmd, "(use") {
 		return fmt.Errorf("no database selected; run (use :path <dir>) first")
 	}
+
+	if strings.HasPrefix(cmd, "(use :path ") {
+		path := cmd[:11]
+		db, err := graph.Open(path)
+		if err != nil {
+			return err
+		}
+		s.DB = db
+	}
+
+	if cmd == "(compact)" {
+		s.DB.Compact()
+	}
 	return nil
 }
 
