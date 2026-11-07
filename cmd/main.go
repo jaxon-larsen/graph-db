@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -9,7 +10,8 @@ import (
 	"github.com/jaxon-larsen/graph_db/internal/graph"
 )
 
-type Session struct { // Used to switch which DB is active in the CLI
+// Used to switch which DB is active in the CLI
+type Session struct {
 	DB *graph.GraphDB
 }
 
@@ -19,7 +21,20 @@ func (s *Session) processCommand(cmd string) error {
 	}
 
 	if cmd == "(help)" {
-		fmt.Println("Available commands: ...")
+		fmt.Println(
+			`Available commands:
+	Database:
+		(use :path <dir>)	Open or create a database
+		(compact)			Clean up dead nodes and edges
+		(dump)				Print all nodes and edges
+		(exit)				Exit the CLI	
+
+	Mutations:
+		...
+
+	Queries:
+		...
+				`)
 		return nil
 	}
 
@@ -28,24 +43,60 @@ func (s *Session) processCommand(cmd string) error {
 	}
 
 	if strings.HasPrefix(cmd, "(use :path ") {
-		path := cmd[:11]
+		path := strings.TrimSpace(cmd[11 : len(cmd)-1])
+		path = strings.Trim(path, "\"'")
 		db, err := graph.Open(path)
 		if err != nil {
 			return err
 		}
 		s.DB = db
+		fmt.Printf("Using database at: %s\n", path)
+		return nil
 	}
 
 	if cmd == "(compact)" {
-		s.DB.Compact()
+		if err := s.DB.Compact(); err != nil {
+			return err
+		}
+		fmt.Println("Database compacted successfully.")
+		return nil
 	}
-	return nil
+
+	if cmd == "(dump)" {
+		nodes, edges := s.DB.Dump()
+		fmt.Printf("Nodes (%d):\n", len(nodes))
+		for _, n := range nodes {
+			bytes, _ := json.Marshal(n.Attrs)
+			fmt.Printf("  [%s] %s\n", n.ID, string(bytes))
+		}
+		fmt.Printf("Edges (%d):\n", len(edges))
+		for _, e := range edges {
+			bytes, _ := json.Marshal(e.Attrs)
+			fmt.Printf("  %s -[%s]-> %s %s\n", e.Source, e.Rel, e.Target, string(bytes))
+		}
+		return nil
+	}
+
+	if cmd == "(exit)" {
+		return nil
+	}
+
+	return fmt.Errorf("unknown command: %s", cmd)
 }
 
-func isBalanced(s string) bool {
+type Status int
+
+const (
+	StatusInvalid = iota
+	StatusIncomplete
+	StatusBalanced
+)
+
+// Ensures parentheses are balanced
+func checkParens(s string) Status {
 	trimmed := strings.TrimSpace(s)
 	if !strings.HasPrefix(trimmed, "(") {
-		return false
+		return StatusInvalid
 	}
 
 	count := 0
@@ -73,15 +124,18 @@ func isBalanced(s string) bool {
 			case ')':
 				count--
 				if count < 0 {
-					return false
+					return StatusInvalid
 				}
 			}
 		}
 	}
-
-	return count == 0 && !quotes
+	if quotes || count > 0 {
+		return StatusIncomplete
+	}
+	return StatusBalanced
 }
 
+// Intro and REPL
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	var buffer strings.Builder
@@ -114,13 +168,19 @@ func main() {
 		buffer.WriteByte(' ') // adds a space so that lines are separated
 
 		cmd := strings.TrimSpace(buffer.String())
-		if isBalanced(cmd) {
+		switch checkParens(cmd) {
+		case StatusBalanced:
 			if cmd == "(exit)" {
-				break
+				return
 			}
 			if err := session.processCommand(cmd); err != nil {
 				fmt.Println("Error:", err)
 			}
+			buffer.Reset()
+		case StatusIncomplete:
+			// Multi-line command; nothing to do
+		case StatusInvalid:
+			fmt.Println("Syntax error. Parentheses are invalid.")
 			buffer.Reset()
 		}
 	}

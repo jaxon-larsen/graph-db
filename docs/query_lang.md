@@ -17,11 +17,11 @@ Format for <keys>: :<key1> :<key2>...
     (addEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
 
 ### Update properties
-Each update must use at least one of :props or :rem
+Each update must use at least one of :props or :del
 
-    (updNode :id <identifier> :props (<props>) :rem (<keys>))
+    (updNode :id <identifier> :props (<props>) :del (<keys>))
 
-    (updEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>) :rem (<keys>))
+    (updEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>) :del (<keys>))
 
 ### Delete node 
 Node deletion cascades, and deletes all invalid relations
