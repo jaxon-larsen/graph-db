@@ -2,7 +2,7 @@ package parser
 
 import "fmt"
 
-func parse(tokens []Token) ([]*ASTNode, error) {
+func Parse(tokens []Token) ([]*ASTNode, error) {
 	var commands []*ASTNode
 
 	index := 0
@@ -18,6 +18,9 @@ func parse(tokens []Token) ([]*ASTNode, error) {
 }
 
 func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
+	if *index >= len(tokens) {
+		return nil, fmt.Errorf("Error unexpected EOF")
+	}
 	token := tokens[*index]
 
 	if token.Type == TokenLParen {
@@ -25,11 +28,14 @@ func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
 		node := &ASTNode{Type: NodeList}
 
 		for tokens[*index].Type != TokenRParen {
-			child, error := parseExpression(tokens, index)
-			if error != nil {
-				return nil, error
+			child, err := parseExpression(tokens, index)
+			if err != nil {
+				return nil, err
 			}
 			node.Children = append(node.Children, child)
+			if *index >= len(tokens) {
+				return nil, fmt.Errorf("Error unexpected EOF")
+			}
 		}
 
 		*index++ // Consume ')'
