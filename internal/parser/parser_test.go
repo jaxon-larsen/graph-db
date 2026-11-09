@@ -72,7 +72,7 @@ func TestParse(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			nodes, err := parse(tc.input)
+			nodes, err := Parse(tc.input)
 
 			if tc.expectError {
 				if err == nil {
