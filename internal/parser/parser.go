@@ -2,8 +2,8 @@ package parser
 
 import "fmt"
 
-func parse(tokens []Token) ([]*Node, error) {
-	var commands []*Node
+func parse(tokens []Token) ([]*ASTNode, error) {
+	var commands []*ASTNode
 
 	index := 0
 	for index < len(tokens) {
@@ -17,13 +17,13 @@ func parse(tokens []Token) ([]*Node, error) {
 	return commands, nil
 }
 
-func parseExpression(tokens []Token, index *int) (*Node, error) {
+func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
 	token := tokens[*index]
 
 	if token.Type == TokenLParen {
 		*index++ // Consume '('
 
-		node := &Node{Type: NodeList}
+		node := &ASTNode{Type: NodeList}
 
 		for *index < len(tokens) && tokens[*index].Type != TokenRParen {
 			child, error := parseExpression(tokens, index)
@@ -49,27 +49,27 @@ func parseExpression(tokens []Token, index *int) (*Node, error) {
 
 	if token.Type == TokenSymbol {
 		*index++
-		return &Node{Type: NodeSymbol, Value: token.Value}, nil
+		return &ASTNode{Type: NodeSymbol, Value: token.Value}, nil
 	}
 
 	if token.Type == TokenKeyword {
 		*index++
-		return &Node{Type: NodeKeyword, Value: token.Value}, nil
+		return &ASTNode{Type: NodeKeyword, Value: token.Value}, nil
 	}
 
 	if token.Type == TokenString {
 		*index++
-		return &Node{Type: NodeString, Value: token.Value}, nil
+		return &ASTNode{Type: NodeString, Value: token.Value}, nil
 	}
 
 	if token.Type == TokenNumber {
 		*index++
-		return &Node{Type: NodeNumber, Value: token.Value}, nil
+		return &ASTNode{Type: NodeNumber, Value: token.Value}, nil
 	}
 
 	if token.Type == TokenBoolean {
 		*index++
-		return &Node{Type: NodeBoolean, Value: token.Value}, nil
+		return &ASTNode{Type: NodeBoolean, Value: token.Value}, nil
 	}
 
 	return nil, fmt.Errorf("Error invalid token passed to parser")

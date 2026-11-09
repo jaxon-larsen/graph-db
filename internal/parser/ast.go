@@ -12,8 +12,8 @@ const (
 	NodeBoolean
 )
 
-type Node struct {
+type ASTNode struct {
 	Type ASTNodeType
 	Value string
-	Children []*Node
+	Children []*ASTNode
 }

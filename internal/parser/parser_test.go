@@ -9,23 +9,23 @@ func TestParse(t *testing.T) {
 	tests := []struct {
 		name        string
 		input       []Token
-		expected    []*Node
+		expected    []*ASTNode
 		expectError bool
 	}{
 		{
 			name: "basic single expression list",
 			input: []Token{
 				{Type: TokenLParen, Value: "("},
-				{Type: TokenSymbol, Value: "createNode"},
+				{Type: TokenSymbol, Value: "addNode"},
 				{Type: TokenKeyword, Value: ":id"},
 				{Type: TokenNumber, Value: "123"},
 				{Type: TokenRParen, Value: ")"},
 			},
-			expected: []*Node{
+			expected: []*ASTNode{
 				{
 					Type: NodeList,
-					Children: []*Node{
-						{Type: NodeSymbol, Value: "createNode"},
+					Children: []*ASTNode{
+						{Type: NodeSymbol, Value: "addNode"},
 						{Type: NodeKeyword, Value: ":id"},
 						{Type: NodeNumber, Value: "123"},
 					},
@@ -40,20 +40,20 @@ func TestParse(t *testing.T) {
 				{Type: TokenSymbol, Value: "dump"},
 				{Type: TokenRParen, Value: ")"},
 				{Type: TokenLParen, Value: "("},
-				{Type: TokenSymbol, Value: "createNode"},
+				{Type: TokenSymbol, Value: "addNode"},
 				{Type: TokenKeyword, Value: ":id"},
 				{Type: TokenBoolean, Value: "123"},
 				{Type: TokenRParen, Value: ")"},
 			},
-			expected: []*Node{
+			expected: []*ASTNode{
 				{
 					Type:     NodeList,
-					Children: []*Node{{Type: NodeSymbol, Value: "dump"}},
+					Children: []*ASTNode{{Type: NodeSymbol, Value: "dump"}},
 				},
 				{
 					Type: NodeList,
-					Children: []*Node{
-						{Type: NodeSymbol, Value: "createNode"},
+					Children: []*ASTNode{
+						{Type: NodeSymbol, Value: "addNode"},
 						{Type: NodeKeyword, Value: ":id"},
 						{Type: NodeBoolean, Value: "123"},
 					},
