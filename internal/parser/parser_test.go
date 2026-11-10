@@ -68,6 +68,14 @@ func TestParse(t *testing.T) {
 			},
 			expectError: true,
 		},
+		{
+			name: "Unexpected EOF",
+			input: []Token{
+				{Type: TokenLParen, Value: "("},
+				{Type: TokenKeyword, Value: ":test"},
+			},
+			expectError: true,
+		},
 	}
 
 	for _, tc := range tests {
