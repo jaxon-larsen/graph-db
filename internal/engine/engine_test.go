@@ -1,4 +1,4 @@
-package engine // or your package name
+package engine
 
 import (
 	"reflect"
@@ -7,30 +7,137 @@ import (
 	"github.com/jaxon-larsen/graph_db/internal/parser"
 )
 
-func TestRunCommand(t *testing.T) {
+func TestRunCommands(t *testing.T) {
 	tests := []struct {
 		name     string
 		command  string
 		expected error
 	}{
+		// addNode tests
 		{
 			name:     "addNode",
-			command:  `(addNode :id "1" :props (:test 4 :testing "car"))`,
+			command:  `(addNode :id "a" :props (:test 4 :testing "car"))`,
 			expected: nil,
 		},
+		{
+			name:     "addNode no props",
+			command:  `(addNode :id "b")`,
+			expected: nil,
+		},
+		// addEdge tests
 		{
 			name:     "addEdge",
 			command:  `(addEdge :from "1" :to "2" :rel "friend" :props (:test 4 :testing false))`,
 			expected: nil,
 		},
+		{
+			name:     "addEdge no props",
+			command:  `(addEdge :from "1" :to "2" :rel "friendly")`,
+			expected: nil,
+		},
+		// updNode tests
+		{
+			name:     "updNode",
+			command:  `(updNode :id "1" :props (:test 5 ) :del (:testing))`,
+			expected: nil,
+		},
+		{
+			name:     "updNode no props",
+			command:  `(updNode :id "2" :del (:testing))`,
+			expected: nil,
+		},
+		{
+			name:     "updNode no del",
+			command:  `(updNode :id "1" :props (:test 5))`,
+			expected: nil,
+		},
+		// updEdge tests
+		{
+			name:     "updEdge",
+			command:  `(updEdge :from "1" :to "2" :rel "aquaintance" :props (:test 5) :del (:testing))`,
+			expected: nil,
+		},
+		{
+			name:     "updEdge no del",
+			command:  `(updEdge :from "1" :to "2" :rel "aquaintance" :props (:toast 6))`,
+			expected: nil,
+		},
+		{
+			name:     "updEdge no props",
+			command:  `(updEdge :from "1" :to "2" :rel "aquaintance" :del (:tested))`,
+			expected: nil,
+		},
+		// Delete node test
+		{
+			name:     "delNode",
+			command:  `(delNode :id "deleteMe")`,
+			expected: nil,
+		},
+		// Delete edge test
+		{
+			name:     "delEdge",
+			command:  `(delEdge :from "1" :to "3" :rel "deleteMeToo")`,
+			expected: nil,
+		},
+		// Match nodes
+		{
+			name:     "matchNodes",
+			command:  `(matchNodes :where (:testing true))`,
+			expected: nil,
+		},
+		// Match all nodes
+		{
+			name:     "matchNodes",
+			command:  `(matchNodes)`,
+			expected: nil,
+		},
+		// Get node
+		{
+			name:     "getNode",
+			command:  `(getNode :id "3")`,
+			expected: nil,
+		},
+		// Path test
+		{
+			name:     "path",
+			command:  `(path :from "1" :to "2")`,
+			expected: nil,
+		},
+		// Neighbors test
+		{
+			name:     "neighbors",
+			command:  `(neighbors :id "1" :depth 2)`,
+			expected: nil,
+		},
+		// Compact test
+		{
+			name:     "compact",
+			command:  `(compact)`,
+			expected: nil,
+		},
+		// Dump test
+		{
+			name:     "dump",
+			command:  `(dump)`,
+			expected: nil,
+		},
 	}
+
+	// setup
+	e := NewEngine("test")
+	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
+	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
+	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)
+	e.RunCommands(`(addEdge :from "1" :to "2" :rel "aquaintance" :props (:test "car" :tested 20 :testing true))`)
+	e.RunCommands(`(addEdge :from "1" :to "3" :rel "deleteMeToo" :props (:test "car" :tested -17.3 :testing true))`)
+	e.RunCommands(`(addNode :id "deleteMe")`)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := RunCommand(tt.command)
+			err := e.RunCommands(tt.command)
 
 			if err != tt.expected {
-				t.Fatalf("RunCommand(%s) error = %v", tt.command, err)
+				t.Fatalf("RunCommands(%s) error = %v", tt.command, err)
 			}
 		})
 	}

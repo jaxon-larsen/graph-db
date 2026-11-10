@@ -135,6 +135,7 @@ func Tokenize(input string) ([]Token, error) {
 
 			switch val {
 			case "true":
+				tokens = append(tokens, Token{Type: TokenBoolean, Value: val, Line: line, Col: col})
 			case "false":
 				tokens = append(tokens, Token{Type: TokenBoolean, Value: val, Line: line, Col: col})
 			default:
