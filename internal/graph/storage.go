@@ -25,9 +25,6 @@ func (db *GraphDB) appendLine(filename string, lines ...string) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	if err := os.MkdirAll(db.Path, 0755); err != nil {
-		return err
-	}
 	path := filepath.Join(db.Path, filename)
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
@@ -44,6 +41,9 @@ func (db *GraphDB) appendLine(filename string, lines ...string) error {
 
 // Replays instructions in `nodes.wal` and `edges.wal` to update memory
 func Open(path string) (*GraphDB, error) {
+	if err := os.MkdirAll(path, 0755); err != nil {
+		return nil, err
+	}
 	db := NewGraph(path)
 	nodeLines, err := readLines(filepath.Join(path, "nodes.wal"))
 	if err != nil {
@@ -52,20 +52,20 @@ func Open(path string) (*GraphDB, error) {
 	for _, line := range nodeLines {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "+") {
-			// `p[0]` is ID, `p[1]` is attrs
+			// `p[0]` is ID, `p[1]` is props
 			p := strings.SplitN(line[1:], "|", 2)
-			var attrs map[string]any
+			var props map[string]any
 			if len(p) == 2 {
-				if err := json.Unmarshal([]byte(p[1]), &attrs); err != nil {
+				if err := json.Unmarshal([]byte(p[1]), &props); err != nil {
 					return nil, err
 				}
 			} else {
 				return nil, fmt.Errorf("invalid record")
 			}
-			if attrs == nil {
-				attrs = make(map[string]any)
+			if props == nil {
+				props = make(map[string]any)
 			}
-			db.Nodes[p[0]] = &Node{ID: p[0], Attrs: attrs}
+			db.Nodes[p[0]] = &Node{ID: p[0], Props: props}
 		} else if strings.HasPrefix(line, "-") {
 			delete(db.Nodes, line[1:])
 		}
@@ -78,22 +78,22 @@ func Open(path string) (*GraphDB, error) {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "+") {
 			// `p[0]` is source ID, `p[1]` is target ID,
-			// `p[2]` is relationship, `p[3]` is attrs
+			// `p[2]` is relationship, `p[3]` is props
 			p := strings.SplitN(line[1:], "|", 4)
 			if len(p) != 4 {
 				return nil, fmt.Errorf("invalid edge record")
 			}
 			if db.Nodes[p[0]] != nil && db.Nodes[p[1]] != nil {
-				var attrs map[string]any
-				if err := json.Unmarshal([]byte(p[3]), &attrs); err != nil {
+				var props map[string]any
+				if err := json.Unmarshal([]byte(p[3]), &props); err != nil {
 					return nil, err
 				}
-				if attrs == nil {
-					attrs = make(map[string]any)
+				if props == nil {
+					props = make(map[string]any)
 				}
 				db.OutEdges[p[0]] = delEdgeFromSlice(db.OutEdges[p[0]], p[0], p[1], p[2])
 				db.InEdges[p[1]] = delEdgeFromSlice(db.InEdges[p[1]], p[0], p[1], p[2])
-				edge := &Edge{Source: p[0], Target: p[1], Rel: p[2], Attrs: attrs}
+				edge := &Edge{Source: p[0], Target: p[1], Rel: p[2], Props: props}
 				db.OutEdges[p[0]] = append(db.OutEdges[p[0]], edge)
 				db.InEdges[p[1]] = append(db.InEdges[p[1]], edge)
 			}
@@ -117,11 +117,11 @@ func (db *GraphDB) Compact() error {
 	}
 	var nodes strings.Builder
 	for id := range db.Nodes {
-		attrs := db.Nodes[id].Attrs
-		if attrs == nil {
-			attrs = make(map[string]any)
+		props := db.Nodes[id].Props
+		if props == nil {
+			props = make(map[string]any)
 		}
-		bytes, err := json.Marshal(attrs)
+		bytes, err := json.Marshal(props)
 		if err != nil {
 			return err
 		}
@@ -131,11 +131,11 @@ func (db *GraphDB) Compact() error {
 	// Iterate only over `OutEdges`; it has everything we need
 	for _, edgeList := range db.OutEdges {
 		for _, edge := range edgeList {
-			attrs := edge.Attrs
-			if attrs == nil {
-				attrs = make(map[string]any)
+			props := edge.Props
+			if props == nil {
+				props = make(map[string]any)
 			}
-			bytes, err := json.Marshal(attrs)
+			bytes, err := json.Marshal(props)
 			if err != nil {
 				return err
 			}

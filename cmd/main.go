@@ -66,12 +66,12 @@ func (s *Session) processCommand(cmd string) error {
 		nodes, edges := s.DB.Dump()
 		fmt.Printf("Nodes (%d):\n", len(nodes))
 		for _, n := range nodes {
-			bytes, _ := json.Marshal(n.Attrs)
+			bytes, _ := json.Marshal(n.Props)
 			fmt.Printf("  [%s] %s\n", n.ID, string(bytes))
 		}
 		fmt.Printf("Edges (%d):\n", len(edges))
 		for _, e := range edges {
-			bytes, _ := json.Marshal(e.Attrs)
+			bytes, _ := json.Marshal(e.Props)
 			fmt.Printf("  %s -[%s]-> %s %s\n", e.Source, e.Rel, e.Target, string(bytes))
 		}
 		return nil

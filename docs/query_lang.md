@@ -1,6 +1,7 @@
 # Commands
 
 Data in quotes are strings, otherwise it's evaluated as a float/int. We can also support true/false.
+Keywords start with a colon (e.g. `:id`, `:props`, `:del`). Parameters can appear in any order.
 Format for <props>: :<key1> <val1> :<key2> <val2>...
 Format for <keys>: :<key1> :<key2>...
 
@@ -17,7 +18,7 @@ Format for <keys>: :<key1> :<key2>...
     (addEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
 
 ### Update properties
-Each update must use at least one of :props or :del
+Each update must use at least one of :props or :del.
 
     (updNode :id <identifier> :props (<props>) :del (<keys>))
 
@@ -34,63 +35,67 @@ Node deletion cascades, and deletes all invalid relations
 ## Data Querying
 
 ### Standalone Queries
-These commands can execute directly at the top level, and can also be used as the initial match command in a pipeline.
+These commands execute directly at the top level. Node queries can also be used as the initial match command in a pipeline.
 
 #### Match nodes 
 Gets all nodes that match specified properties. :where finds exact key-value pairs. No arguments (matchNodes) results in returning every node.
 
     (matchNodes :where (<props>))
 
-Gets one node
+Gets one node. Returns `nil` if the node does not exist.
 
     (getNode :id <identifier>)
 
+#### Match edges
+Gets all edges matching relationship name and/or properties. All parameters are optional. No arguments (matchEdges) returns every edge.
+
+    (matchEdges :from <identifier 1> :to <identifier 2> :rel <relation> :where (<props>))
+
+Gets one edge. Returns `nil` if the edge does not exist.
+
+    (getEdge :from <identifier 1> :to <identifier 2> :rel <relation>)
+
 #### Find shortest path
-Gets all nodes in the path between from and to
+Gets all nodes in the path between from and to. Returns an empty list if no path exists.
 
     (path :from <identifier 1> :to <identifier 2>)
 
 #### Neighbors
-View node and all connections within X hops. :depth defaults to 1.
+View all connections for a node within X hops. :depth defaults to 1. :direction can be in, out, or both (defaults to both). :rel is an optional filter.
 
-    (neighbors :id <identifier> :depth <depth>)
+    (neighbors :id <identifier> :depth <depth> :direction <in|out|both> :rel <relation>)
 
 ### Combinable Queries
 
 #### Query command
-The `query` command takes as a first argument a command that returns 1 or more nodes, then any number of modifiers that take 1 or more nodes and return 1 or more nodes.
+The `query` command takes as a first argument a command that returns nodes (`matchNodes`, `getNode`, `path`, or `neighbors`), then any number of modifiers that take nodes and return nodes. If the initial command or any modifier produces zero matching nodes, the pipeline returns an empty list. Results are deduplicated by node ID between steps.
 
-    (query <match command> [<modifier>])
+    (query <match command> [<modifier>...])
 
 Usage:
 
     (query
         (matchNodes :where (<props>))
-        (relatives :direction <in|out> :rel <relation> :where (<edge-props>))
-        (filter :where (<props>))
-        (return :props (<keys>))
+        (neighbors :direction <in|out|both> :rel <relation> :depth <depth>)
+        (matchNodes :where (<props>))
     )
 
 #### Pipeline Modifiers
 
-##### Get related nodes
-Gets all nodes that have relationships matching `:rel` and optional edge property filters `:where`. `:depth` defaults to 1.
+##### Get neighboring nodes
+Gets all nodes connected to the in-flight nodes within X hops. :depth defaults to 1. :direction can be in, out, or both (defaults to both). :rel is an optional filter.
 
-    (relatives :direction <in|out> :rel <relation> :where (<edge-props>) :depth <depth>)
+    (neighbors :direction <in|out|both> :rel <relation> :depth <depth>)
 
-##### Filter
+##### Filter nodes
+Narrows the nodes to those matching specified properties. If :where is omitted, all nodes pass through.
 
-    (filter :where (<props>))
-
-##### Query output
-Return the selected props for all matched nodes. If omitted at the end of a (query), the full object is returned.
-
-    (return :props (<keys>))
+    (matchNodes :where (<props>))
 
 ## Other
-(compact): cleans up tombstones
-(use :path <database path>): switch target database
-(execute :path <query file path>): executes script
-(dump): prints the entire graph
-(help): displays list of commands
-(exit): exits the REPL
+`(compact)`: cleans up tombstones
+`(use :path <database path>)`: switch target database
+`(execute :path <query file path>)`: executes script
+`(dump)`: prints the entire graph
+`(help)`: displays list of commands
+`(exit)`: exits the REPL

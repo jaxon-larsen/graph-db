@@ -2,14 +2,14 @@ package graph
 
 type Node struct {
 	ID    string
-	Attrs map[string]any // Node attributes (like species:dog)
+	Props map[string]any // Node properties (like species:dog)
 }
 
 type Edge struct {
 	Source string
 	Target string
 	Rel    string         // Relationship between nodes
-	Attrs  map[string]any // Other attributes (like weight:10)
+	Props  map[string]any // Other properties (like weight:10)
 }
 
 type GraphDB struct {
@@ -20,17 +20,19 @@ type GraphDB struct {
 }
 
 type DB interface {
-	AddNode(id string, attrs map[string]any) error
-	AddEdge(source, target, rel string, attrs map[string]any) error
+	AddNode(id string, props map[string]any) error
+	AddEdge(source, target, rel string, props map[string]any) error
 	UpdNode(id string, props map[string]any, delKeys []string) error
 	UpdEdge(source, target, rel string, props map[string]any, delKeys []string) error
 	DelNode(id string) error
 	DelEdge(source, target, rel string) error
 	Compact() error
 	GetNode(id string) (*Node, bool)
-	MatchNodes(where map[string]any) []*Node
+	GetEdge(source, target, rel string) (*Edge, bool)
+	MatchNodes(source []*Node, where map[string]any) []*Node
+	MatchEdges(source, target, rel string, where map[string]any) []*Edge
 	Dump() ([]*Node, []*Edge)
-	Neighbors(id string, depth int) ([]*Node, []*Edge, error)
+	Neighbors(id, direction, rel string, depth int) ([]*Node, error)
 	ShortestPath(from, to string) ([]*Node, error)
 }
 

@@ -32,17 +32,17 @@ func validateIdentifier(name string, val string) error {
 }
 
 // Appends a new node to memory and storage
-func (db *GraphDB) AddNode(id string, attrs map[string]any) error {
+func (db *GraphDB) AddNode(id string, props map[string]any) error {
 	if err := validateIdentifier("node id", id); err != nil {
 		return err
 	}
 	if _, ok := db.Nodes[id]; ok {
 		return fmt.Errorf("node %s already exists", id)
 	}
-	if attrs == nil {
-		attrs = make(map[string]any)
+	if props == nil {
+		props = make(map[string]any)
 	}
-	bytes, err := json.Marshal(attrs)
+	bytes, err := json.Marshal(props)
 	if err != nil {
 		return err
 	}
@@ -50,12 +50,12 @@ func (db *GraphDB) AddNode(id string, attrs map[string]any) error {
 	if err := db.appendLine("nodes.wal", line); err != nil {
 		return err
 	}
-	db.Nodes[id] = &Node{ID: id, Attrs: attrs}
+	db.Nodes[id] = &Node{ID: id, Props: props}
 	return nil
 }
 
 // Appends a new edge to memory and storage
-func (db *GraphDB) AddEdge(source, target, rel string, attrs map[string]any) error {
+func (db *GraphDB) AddEdge(source, target, rel string, props map[string]any) error {
 	if err := validateIdentifier("source", source); err != nil {
 		return err
 	}
@@ -76,11 +76,11 @@ func (db *GraphDB) AddEdge(source, target, rel string, attrs map[string]any) err
 			return fmt.Errorf("edge %s -> %s (%s) already exists", source, target, rel)
 		}
 	}
-	if attrs == nil {
-		attrs = make(map[string]any)
+	if props == nil {
+		props = make(map[string]any)
 	}
-	edge := &Edge{Source: source, Target: target, Rel: rel, Attrs: attrs}
-	bytes, err := json.Marshal(attrs)
+	edge := &Edge{Source: source, Target: target, Rel: rel, Props: props}
+	bytes, err := json.Marshal(props)
 	if err != nil {
 		return err
 	}
@@ -99,16 +99,16 @@ func (db *GraphDB) UpdNode(id string, props map[string]any, delKeys []string) er
 	if !ok {
 		return fmt.Errorf("node %s not found", id)
 	}
-	if node.Attrs == nil {
-		node.Attrs = make(map[string]any)
+	if node.Props == nil {
+		node.Props = make(map[string]any)
 	}
-	newAttrs := make(map[string]any, len(node.Attrs))
-	maps.Copy(newAttrs, node.Attrs)
+	newProps := make(map[string]any, len(node.Props))
+	maps.Copy(newProps, node.Props)
 	for _, key := range delKeys {
-		delete(newAttrs, key)
+		delete(newProps, key)
 	}
-	maps.Copy(newAttrs, props)
-	bytes, err := json.Marshal(newAttrs)
+	maps.Copy(newProps, props)
+	bytes, err := json.Marshal(newProps)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func (db *GraphDB) UpdNode(id string, props map[string]any, delKeys []string) er
 	if err := db.appendLine("nodes.wal", line); err != nil {
 		return err
 	}
-	node.Attrs = newAttrs
+	node.Props = newProps
 	return nil
 }
 
@@ -132,13 +132,16 @@ func (db *GraphDB) UpdEdge(source, target, rel string, props map[string]any, del
 	if targetEdge == nil {
 		return fmt.Errorf("edge %s -> %s (%s) not found", source, target, rel)
 	}
-	newAttrs := make(map[string]any, len(targetEdge.Attrs))
-	maps.Copy(newAttrs, targetEdge.Attrs)
-	for _, key := range delKeys {
-		delete(newAttrs, key)
+	if targetEdge.Props == nil {
+		targetEdge.Props = make(map[string]any)
 	}
-	maps.Copy(newAttrs, props)
-	bytes, err := json.Marshal(newAttrs)
+	newProps := make(map[string]any, len(targetEdge.Props))
+	maps.Copy(newProps, targetEdge.Props)
+	for _, key := range delKeys {
+		delete(newProps, key)
+	}
+	maps.Copy(newProps, props)
+	bytes, err := json.Marshal(newProps)
 	if err != nil {
 		return err
 	}
@@ -146,7 +149,7 @@ func (db *GraphDB) UpdEdge(source, target, rel string, props map[string]any, del
 	if err := db.appendLine("edges.wal", line); err != nil {
 		return err
 	}
-	targetEdge.Attrs = newAttrs
+	targetEdge.Props = newProps
 	return nil
 }
 
