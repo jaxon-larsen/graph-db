@@ -40,7 +40,7 @@ func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
 		}
 
 		if *index >= len(tokens) {
-			return nil, fmt.Errorf("Error Unexpected EOF")
+			return nil, fmt.Errorf("Error unexpected EOF")
 		}
 
 		*index++ // Consume ')'

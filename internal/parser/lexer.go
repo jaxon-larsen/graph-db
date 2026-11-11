@@ -141,7 +141,10 @@ func Tokenize(input string) ([]Token, error) {
 			default:
 				tokens = append(tokens, Token{Type: TokenSymbol, Value: val, Line: line, Col: col})
 			}
+			continue
 		}
+		// Invalid token
+		return nil, fmt.Errorf("Error invalid token")
 	}
 
 	return tokens, nil

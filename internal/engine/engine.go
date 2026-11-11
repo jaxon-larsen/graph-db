@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/jaxon-larsen/graph_db/internal/graph"
@@ -16,6 +17,43 @@ func NewEngine(path string) *Engine {
 	return &Engine{
 		graphDB: graph.NewGraph(path),
 	}
+}
+
+func (e *Engine) use(path string) {
+	newGraph := graph.NewGraph(path)
+
+	e.graphDB = newGraph
+}
+
+func (e *Engine) execute(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	err = e.RunCommands(string(data))
+	return err
+}
+
+func (e *Engine) ProcessCommand(command string) ([]*graph.Node, map[string]any, string, error) {
+	tokens, err := parser.Tokenize(command)
+	if err != nil {
+		return nil, nil, "", err
+	}
+
+	astList, err := parser.Parse(tokens)
+	if err != nil {
+		return nil, nil, "", err
+	}
+
+	if len(astList) == 0 {
+		return nil, nil, "", fmt.Errorf("Expected commands")
+	}
+
+	if len(astList) != 1 {
+		return nil, nil, "", fmt.Errorf("Expected 1 command got %d", len(astList))
+	}
+
+	return e.RunCommand(astList[0])
 }
 
 func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, map[string]any, string, error) {
@@ -161,7 +199,7 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, map[string]any,
 		return nil, nil, "Successfully deleted edge", e.graphDB.DelEdge(source, target, rel)
 	case "matchNodes":
 		attrs, err := getProps(ast, ":where", &index)
-		if err != nil && err.Error() != "Error expected props"{
+		if err != nil && err.Error() != "Error expected props" {
 			return nil, nil, "", err
 		}
 		// Too many arguments
@@ -235,21 +273,22 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, map[string]any,
 		if len(ast.Children) > 3 {
 			return nil, nil, "", fmt.Errorf("Too many arguments")
 		}
-		// filepath, err := getKeyValueString(ast, ":path", &index)
-		// if err != nil {
-		// 	return err
-		// }
-		// return nil, nil, "", graphDB.Use(filepath)
+		filepath, err := getKeyValueString(ast, ":path", &index)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		e.use(filepath)
+		return nil, nil, fmt.Sprintf("Using database %s", filepath), nil
 	case "execute":
 		// Too many arguments
 		if len(ast.Children) > 3 {
 			return nil, nil, "", fmt.Errorf("Too many arguments")
 		}
-		// filepath, err := getKeyValueString(ast, ":path", &index)
-		// if err != nil {
-		// 	return err
-		// }
-		// return nil, nil, "", graphDB.Execute(filepath)
+		filepath, err := getKeyValueString(ast, ":path", &index)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Running file %s...", filepath), e.execute(filepath)
 
 	case "dump":
 		// Too many arguments
@@ -269,7 +308,6 @@ func (e *Engine) RunCommands(command string) error {
 	if err != nil {
 		return err
 	}
-
 	astList, err := parser.Parse(tokens)
 	if err != nil {
 		return err
