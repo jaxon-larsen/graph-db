@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -121,6 +122,72 @@ func TestRunCommands(t *testing.T) {
 			command:  `(dump)`,
 			expected: nil,
 		},
+		// Error tests
+		{
+			name:     "no parens",
+			command:  `addNode :id "5"`,
+			expected: fmt.Errorf("Error unenclosed token"),
+		},
+		{
+			name:     "invalid command",
+			command:  `(adNode :id "5")`,
+			expected: fmt.Errorf("Error invalid command name"),
+		},
+		{
+			name:     "unexpected eol",
+			command:  `(addNode :id "5"`,
+			expected: fmt.Errorf("Error unexpected EOF"),
+		},
+		{
+			name:     "not enough args",
+			command:  `(addNode :id)`,
+			expected: fmt.Errorf("Error expected identifier"),
+		},
+		{
+			name:     "incorrect arg",
+			command:  `(addNode :id "5" :from "6")`,
+			expected: fmt.Errorf("Error expected props"),
+		},
+		{
+			name:     "empty props",
+			command:  `(addNode :id "5" :props ())`,
+			expected: fmt.Errorf("Error empty props"),
+		},
+		{
+			name:     "missing props value",
+			command:  `(addNode :id "5" :props (:test))`,
+			expected: fmt.Errorf("Error expected value to match key"),
+		},
+		{
+			name:     "empty command",
+			command:  `()`,
+			expected: fmt.Errorf("Error empty command"),
+		},
+		{
+			name:     "no command name",
+			command:  `(:id "5")`,
+			expected: fmt.Errorf("Error expected command name"),
+		},
+		{
+			name:     "too many args",
+			command:  `(addNode :id "5" :props (:test "six") :from "1")`,
+			expected: fmt.Errorf("Too many arguments"),
+		},
+		{
+			name:     "No del or props",
+			command:  `(updNode :id "1")`,
+			expected: fmt.Errorf(":props or :del is required"),
+		},
+		{
+			name:     "No input",
+			command:  "",
+			expected: fmt.Errorf("Expected commands"),
+		},
+		{
+			name:     "Duplicate keys",
+			command:  `(addNode :id "5" :props (:test true :test false))`,
+			expected: fmt.Errorf("Error duplicate key :test"),
+		},
 	}
 
 	// setup
@@ -136,8 +203,11 @@ func TestRunCommands(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			err := e.RunCommands(tt.command)
 
-			if err != tt.expected {
+			if tt.expected == nil && err != nil {
 				t.Fatalf("RunCommands(%s) error = %v", tt.command, err)
+			}
+			if tt.expected != nil && tt.expected.Error() != err.Error() {
+				t.Fatalf("RunCommands(%s) error = %v expected error = %v", tt.command, err, tt.expected)
 			}
 		})
 	}
