@@ -135,12 +135,16 @@ func Tokenize(input string) ([]Token, error) {
 
 			switch val {
 			case "true":
+				tokens = append(tokens, Token{Type: TokenBoolean, Value: val, Line: line, Col: col})
 			case "false":
 				tokens = append(tokens, Token{Type: TokenBoolean, Value: val, Line: line, Col: col})
 			default:
 				tokens = append(tokens, Token{Type: TokenSymbol, Value: val, Line: line, Col: col})
 			}
+			continue
 		}
+		// Invalid token
+		return nil, fmt.Errorf("Error invalid token")
 	}
 
 	return tokens, nil
