@@ -6,43 +6,85 @@ import (
 	"slices"
 )
 
+// Determines whether props satisfies all key-value pairs in where
+func matchesProps(props map[string]any, where map[string]any) bool {
+	for k, expected := range where {
+		actual, exists := props[k]
+		if !exists {
+			return false
+		}
+		expectedJSON, _ := json.Marshal(expected)
+		actualJSON, _ := json.Marshal(actual)
+		if string(actualJSON) != string(expectedJSON) {
+			return false
+		}
+	}
+	return true
+}
+
 // Gets a node
 func (db *GraphDB) GetNode(id string) (*Node, bool) {
 	n, ok := db.Nodes[id]
 	return n, ok
 }
 
-// Iterates through all nodes and looks for the one with the correct k:v pairs
-func (db *GraphDB) MatchNodes(where map[string]any) []*Node {
-	whereJSON := make(map[string]string, len(where))
-	for k, v := range where {
-		bytes, _ := json.Marshal(v)
-		whereJSON[k] = string(bytes)
+// Gets an edge
+func (db *GraphDB) GetEdge(source, target, rel string) (*Edge, bool) {
+	for _, e := range db.OutEdges[source] {
+		if e.Target == target && e.Rel == rel {
+			return e, true
+		}
 	}
+	return nil, false
+}
 
+// Returns all nodes matching where, checking in source if provided, otherwise the whole db
+func (db *GraphDB) MatchNodes(source []*Node, where map[string]any) []*Node {
 	var matches []*Node
-	for _, node := range db.Nodes {
-		isMatch := true
-		for key, expectedJSON := range whereJSON {
-			actualVal, exists := node.Attrs[key]
-			if !exists {
-				isMatch = false
-				break
-			}
-			actualBytes, _ := json.Marshal(actualVal)
-			if string(actualBytes) != expectedJSON {
-				isMatch = false
-				break
+	if source != nil {
+		for _, node := range source {
+			if matchesProps(node.Props, where) {
+				matches = append(matches, node)
 			}
 		}
-		if isMatch {
-			matches = append(matches, node)
+	} else {
+		for _, node := range db.Nodes {
+			if matchesProps(node.Props, where) {
+				matches = append(matches, node)
+			}
 		}
 	}
 	return matches
 }
 
-// Prints the full graph
+// Returns edges that match the source, target, relationship, and props
+func (db *GraphDB) MatchEdges(source, target, rel string, where map[string]any) []*Edge {
+	var matches []*Edge
+	// Helper function to find prop matches and filter target and rel mismatches quickly
+	checkEdge := func(edge *Edge) {
+		if (target != "" && edge.Target != target) || (rel != "" && edge.Rel != rel) {
+			return
+		}
+		if matchesProps(edge.Props, where) {
+			matches = append(matches, edge)
+		}
+	}
+
+	if source != "" {
+		for _, edge := range db.OutEdges[source] {
+			checkEdge(edge)
+		}
+	} else {
+		for _, edges := range db.OutEdges {
+			for _, edge := range edges {
+				checkEdge(edge)
+			}
+		}
+	}
+	return matches
+}
+
+// Returns the full graph
 func (db *GraphDB) Dump() ([]*Node, []*Edge) {
 	allNodes := make([]*Node, 0, len(db.Nodes))
 	for _, node := range db.Nodes {
@@ -58,62 +100,57 @@ func (db *GraphDB) Dump() ([]*Node, []*Edge) {
 }
 
 // Implements BFS, starting at `id`, for `depth` hops
-func (db *GraphDB) Neighbors(id string, depth int) ([]*Node, []*Edge, error) {
+func (db *GraphDB) Neighbors(id, direction, rel string, depth int) ([]*Node, error) {
 	_, ok := db.Nodes[id]
 	if !ok {
-		return nil, nil, fmt.Errorf("node %s not found", id)
+		return nil, fmt.Errorf("node %s not found", id)
 	}
 	if depth < 1 {
 		depth = 1
 	}
-
-	type edgeKey struct {
-		source, target, rel string
-	}
-	seenEdges := make(map[edgeKey]bool)
-	var collectedEdges []*Edge
-
 	currentLevel := []string{id}
-	visitedNodes := make(map[string]bool)
-	visitedNodes[id] = true
+	visitedNodes := map[string]bool{id: true}
 	// Levels represent how many steps away nodes are
 	// Checking `len(currentLevel) > 0` prevents cycles
 	for step := 0; step < depth && len(currentLevel) > 0; step++ {
 		var nextLevel []string
 		for _, curr := range currentLevel {
 			// Outgoing connections
-			for _, edge := range db.OutEdges[curr] {
-				k := edgeKey{edge.Source, edge.Target, edge.Rel}
-				if !seenEdges[k] {
-					seenEdges[k] = true
-					collectedEdges = append(collectedEdges, edge)
-				}
-				if !visitedNodes[edge.Target] {
-					visitedNodes[edge.Target] = true
-					nextLevel = append(nextLevel, edge.Target)
+			// Do not look at them if we are looking for InEdges
+			if direction != "in" {
+				for _, edge := range db.OutEdges[curr] {
+					if rel != "" && edge.Rel != rel {
+						continue
+					}
+					if !visitedNodes[edge.Target] {
+						visitedNodes[edge.Target] = true
+						nextLevel = append(nextLevel, edge.Target)
+					}
 				}
 			}
 			// Incoming connections
-			for _, edge := range db.InEdges[curr] {
-				k := edgeKey{edge.Source, edge.Target, edge.Rel}
-				if !seenEdges[k] {
-					seenEdges[k] = true
-					collectedEdges = append(collectedEdges, edge)
-				}
-				if !visitedNodes[edge.Source] {
-					visitedNodes[edge.Source] = true
-					nextLevel = append(nextLevel, edge.Source)
+			// Do not look at them if we are looking for OutEdges
+			if direction != "out" {
+				for _, edge := range db.InEdges[curr] {
+					if rel != "" && edge.Rel != rel {
+						continue
+					}
+					if !visitedNodes[edge.Source] {
+						visitedNodes[edge.Source] = true
+						nextLevel = append(nextLevel, edge.Source)
+					}
 				}
 			}
 		}
 		currentLevel = nextLevel
 	}
-
 	resultNodes := make([]*Node, 0, len(visitedNodes))
 	for nodeID := range visitedNodes {
-		resultNodes = append(resultNodes, db.Nodes[nodeID])
+		if nodeID != id {
+			resultNodes = append(resultNodes, db.Nodes[nodeID])
+		}
 	}
-	return resultNodes, collectedEdges, nil
+	return resultNodes, nil
 }
 
 // Executes BFS and returns the shortest path
@@ -155,5 +192,5 @@ func (db *GraphDB) ShortestPath(from, to string) ([]*Node, error) {
 			}
 		}
 	}
-	return nil, fmt.Errorf("no path found between %s and %s", from, to)
+	return []*Node{}, nil
 }
