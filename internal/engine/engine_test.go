@@ -191,7 +191,7 @@ func TestRunCommands(t *testing.T) {
 	}
 
 	// setup
-	e := NewEngine("test")
+	e := NewEngine(t.TempDir())
 	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
 	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
 	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)
@@ -217,7 +217,7 @@ func TestGetProps(t *testing.T) {
 	tests := []struct {
 		name        string
 		ast         *parser.ASTNode
-		wantAttrs   map[string]any
+		wantProps   map[string]any
 		expectError bool
 	}{
 		{
@@ -238,10 +238,10 @@ func TestGetProps(t *testing.T) {
 					},
 				},
 			},
-			wantAttrs: map[string]any{
-				":name":   "Alice",
-				":age":    30,
-				":active": true,
+			wantProps: map[string]any{
+				"name":   "Alice",
+				"age":    30,
+				"active": true,
 			},
 			expectError: false,
 		},
@@ -362,8 +362,8 @@ func TestGetProps(t *testing.T) {
 			}
 
 			if !tt.expectError {
-				if !reflect.DeepEqual(got, tt.wantAttrs) {
-					t.Errorf("getProps() got attrs = %v, want %v", got, tt.wantAttrs)
+				if !reflect.DeepEqual(got, tt.wantProps) {
+					t.Errorf("getProps() got props = %v, want %v", got, tt.wantProps)
 				}
 			}
 		})
