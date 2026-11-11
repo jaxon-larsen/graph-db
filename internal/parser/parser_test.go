@@ -68,11 +68,19 @@ func TestParse(t *testing.T) {
 			},
 			expectError: true,
 		},
+		{
+			name: "Unexpected EOF",
+			input: []Token{
+				{Type: TokenLParen, Value: "("},
+				{Type: TokenKeyword, Value: ":test"},
+			},
+			expectError: true,
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			nodes, err := parse(tc.input)
+			nodes, err := Parse(tc.input)
 
 			if tc.expectError {
 				if err == nil {

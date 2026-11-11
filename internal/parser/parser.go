@@ -2,14 +2,14 @@ package parser
 
 import "fmt"
 
-func parse(tokens []Token) ([]*ASTNode, error) {
+func Parse(tokens []Token) ([]*ASTNode, error) {
 	var commands []*ASTNode
 
 	index := 0
 	for index < len(tokens) {
 		node, error := parseExpression(tokens, &index)
 		if error != nil {
-			return nil, fmt.Errorf("Parse error %w", error)
+			return nil, error
 		}
 		commands = append(commands, node)
 	}
@@ -18,18 +18,29 @@ func parse(tokens []Token) ([]*ASTNode, error) {
 }
 
 func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
+	if *index >= len(tokens) {
+		return nil, fmt.Errorf("Error unexpected EOF")
+	}
 	token := tokens[*index]
 
 	if token.Type == TokenLParen {
 		*index++ // Consume '('
+
 		node := &ASTNode{Type: NodeList}
 
-		for tokens[*index].Type != TokenRParen {
+		for *index < len(tokens) && tokens[*index].Type != TokenRParen {
 			child, error := parseExpression(tokens, index)
 			if error != nil {
 				return nil, error
 			}
 			node.Children = append(node.Children, child)
+			if *index >= len(tokens) {
+				return nil, fmt.Errorf("Error unexpected EOF")
+			}
+		}
+
+		if *index >= len(tokens) {
+			return nil, fmt.Errorf("Error unexpected EOF")
 		}
 
 		*index++ // Consume ')'
@@ -38,7 +49,8 @@ func parseExpression(tokens []Token, index *int) (*ASTNode, error) {
 
 	if token.Type == TokenRParen {
 		*index++
-		return nil, fmt.Errorf("Error unexpected token ')'")
+		// every left paren should consume its matching right paren, so any left over is an error
+		return nil, fmt.Errorf("Error unexpected token ')' without matching '('")
 	}
 
 	if token.Type == TokenSymbol {
