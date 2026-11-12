@@ -131,7 +131,7 @@ func TestRunCommands(t *testing.T) {
 		{
 			name:     "invalid command",
 			command:  `(adNode :id "5")`,
-			expected: fmt.Errorf("Error invalid command name"),
+			expected: fmt.Errorf("Error invalid <command> name adNode"),
 		},
 		{
 			name:     "unexpected eol",
@@ -141,57 +141,57 @@ func TestRunCommands(t *testing.T) {
 		{
 			name:     "not enough args",
 			command:  `(addNode :id)`,
-			expected: fmt.Errorf("Error expected identifier"),
+			expected: fmt.Errorf("Error expected :id <string>"),
 		},
 		{
 			name:     "incorrect arg",
 			command:  `(addNode :id "5" :from "6")`,
-			expected: fmt.Errorf("Error expected props"),
+			expected: fmt.Errorf("Error expected (<props>)"),
 		},
 		{
 			name:     "empty props",
 			command:  `(addNode :id "5" :props ())`,
-			expected: fmt.Errorf("Error empty props"),
+			expected: fmt.Errorf("Error empty (<props>)"),
 		},
 		{
 			name:     "missing props value",
 			command:  `(addNode :id "5" :props (:test))`,
-			expected: fmt.Errorf("Error expected value to match key"),
+			expected: fmt.Errorf("Error expected <key> <value>"),
 		},
 		{
 			name:     "empty command",
 			command:  `()`,
-			expected: fmt.Errorf("Error empty command"),
+			expected: fmt.Errorf("Error empty <command>"),
 		},
 		{
 			name:     "no command name",
 			command:  `(:id "5")`,
-			expected: fmt.Errorf("Error expected command name"),
+			expected: fmt.Errorf("Error expected <command>"),
 		},
 		{
 			name:     "too many args",
 			command:  `(addNode :id "5" :props (:test "six") :from "1")`,
-			expected: fmt.Errorf("Too many arguments"),
+			expected: fmt.Errorf("Error too many arguments"),
 		},
 		{
 			name:     "No del or props",
 			command:  `(updNode :id "1")`,
-			expected: fmt.Errorf(":props or :del is required"),
+			expected: fmt.Errorf("Error :props or :del is required"),
 		},
 		{
 			name:     "No input",
 			command:  "",
-			expected: fmt.Errorf("Expected commands"),
+			expected: fmt.Errorf("Expected [<command>...]"),
 		},
 		{
 			name:     "Duplicate keys",
 			command:  `(addNode :id "5" :props (:test true :test false))`,
-			expected: fmt.Errorf("Error duplicate key :test"),
+			expected: fmt.Errorf("Error duplicate <key> :test"),
 		},
 	}
 
 	// setup
-	e := NewEngine("test")
+	e, _ := NewEngine("test")
 	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
 	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
 	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)
