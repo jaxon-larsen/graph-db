@@ -14,16 +14,25 @@ type Engine struct {
 	graphDB *graph.GraphDB
 }
 
-func NewEngine(path string) *Engine {
-	return &Engine{
-		graphDB: graph.NewGraph(path),
+func NewEngine(path string) (*Engine, error) {
+	newGraph, err := graph.Open(path)
+	if err != nil {
+		return nil, err
 	}
+
+	return &Engine{
+		graphDB: newGraph,
+	}, nil
 }
 
-func (e *Engine) use(path string) {
-	newGraph := graph.NewGraph(path)
+func (e *Engine) use(path string) error {
+	newGraph, err := graph.Open(path)
+	if err != nil {
+		return err
+	}
 
 	e.graphDB = newGraph
+	return nil
 }
 
 func (e *Engine) execute(path string) error {
@@ -208,7 +217,7 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		nodes := e.graphDB.MatchNodes(nil, attrs)
-		return nodes, nil, fmt.Sprintf("Matched %d node(s)", len(nodes)), nil
+		return nodes, nil, "", nil
 	case "matchEdges":
 		source, err := getKeyValueString(ast, ":from", &index)
 		if err != nil && err.Error() != "Error expected :from <string>" {
@@ -227,7 +236,7 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", err
 		}
 		edges := e.graphDB.MatchEdges(source, target, rel, attrs)
-		return nil, edges, fmt.Sprintf("Matched %d edge(s)", len(edges)), nil
+		return nil, edges, "", nil
 
 	case "getNode":
 		id, err := getKeyValueString(ast, ":id", &index)
@@ -239,14 +248,11 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		node, matched := e.graphDB.GetNode(id)
-		var status string
-		if matched {
-			status = "Matched 1 node"
-		} else {
-			status = "Matched 0 nodes"
-		}
+		if !matched {
+			return []*graph.Node{}, nil, "", nil
+		} 
 
-		return []*graph.Node{node}, nil, status, nil
+		return []*graph.Node{node}, nil, "", nil
 	case "getEdge":
 		source, err := getKeyValueString(ast, ":from", &index)
 		if err != nil {
@@ -261,14 +267,11 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", err
 		}
 		edge, matched := e.graphDB.GetEdge(source, target, rel)
-		var status string
-		if matched {
-			status = "Matched 1 edge"
-		} else {
-			status = "Matched 0 edges"
+		if !matched {
+			return nil, []*graph.Edge{}, "", nil
 		}
 
-		return nil, []*graph.Edge{edge}, status, nil
+		return nil, []*graph.Edge{edge}, "", nil
 	case "path":
 		source, err := getKeyValueString(ast, ":from", &index)
 		if err != nil {
@@ -283,7 +286,7 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		nodes, err := e.graphDB.ShortestPath(source, target)
-		return nodes, nil, fmt.Sprintf("Matched %d node(s)", len(nodes)), err
+		return nodes, nil, "", err
 
 	case "neighbors":
 		id, err := getKeyValueString(ast, ":id", &index)
@@ -307,12 +310,12 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		nodes, err := e.graphDB.Neighbors(id, direction, rel, depth)
-		return nodes, nil, fmt.Sprintf("Matched %d node(s)", len(nodes)), err
+		return nodes, nil, "", err
 
 	case "query":
 		nodes, edges, err := e.query(ast)
 
-		return nodes, edges, fmt.Sprintf("Matched %d node(s)", len(nodes)), err
+		return nodes, edges, "", err
 	case "compact":
 		// Too many arguments
 		if len(ast.Children) > 1 {

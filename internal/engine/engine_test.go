@@ -191,7 +191,7 @@ func TestRunCommands(t *testing.T) {
 	}
 
 	// setup
-	e := NewEngine("test")
+	e, _ := NewEngine("test")
 	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
 	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
 	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)

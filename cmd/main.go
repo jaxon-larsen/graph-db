@@ -15,7 +15,11 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	var buffer strings.Builder
 	// session := &Session{}
-	engine := engine.NewEngine("test")
+	engine, err := engine.NewEngine("db")
+	if err != nil {
+		println(err.Error())
+		return
+	}
 
 	fmt.Println("Welcome to the Graph DB CLI! Get started with (help).")
 
@@ -50,17 +54,29 @@ func main() {
 		if cmd == "(help)" {
 			fmt.Println(
 				`Available commands:
-	Database:
-		(use :path <dir>)	Open or create a database
-		(compact)			Clean up dead nodes and edges
-		(dump)				Print all nodes and edges
-		(exit)				Exit the CLI	
-
-	Mutations:
-		...
-
-	Queries:
-		...
+REPL:
+	(help)					Output commands
+	(exit)					Exit the CLI
+Database:
+	(use :path <dir>)		Open or create a database
+	(execute :path <file)	Run the file
+	(compact)				Clean up dead nodes and edges
+	(dump)					Print all nodes and edges
+Mutations:
+	(addNode :id <identifier> :props (<props>))
+	(addEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
+	(updNode :id <identifier> :props (<props>) :del (<keys>))
+	(updEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>) :del (<keys>))
+	(delNode :id <identifier>)
+	(delEdge :from <identifier 1> :to <identifier 2> :rel <relation>)
+Queries:
+	(matchNodes :where (<props>))
+	(getNode :id <identifier>)
+	(matchEdges :from <identifier 1> :to <identifier 2> :rel <relation> :where (<props>))
+	(getEdge :from <identifier 1> :to <identifier 2> :rel <relation>)
+	(path :from <identifier 1> :to <identifier 2>)
+	(neighbors :id <identifier> :depth <depth> :direction <"in"|"out"|"both"> :rel <relation>)
+	(query <match command> [<modifier>...])
 				`)
 			buffer.Reset()
 			continue
@@ -83,23 +99,11 @@ func main() {
 			}
 
 			if nodes != nil {
-				if len(nodes) == 1 {
-					println(graph.FormatNode(nodes[0]))
-				} else if len(nodes) > 1 {
-					println(graph.FormatNodeList(nodes))
-				} else {
-					println("No nodes to print")
-				}
+				println(graph.FormatNodeList(nodes))
 			}
 
 			if edges != nil {
-				if len(edges) == 1 {
-					println(graph.FormatEdge(edges[0]))
-				} else if len(nodes) > 1 {
-					println(graph.FormatEdgeList(edges))
-				} else {
-					println("No edges to print")
-				}
+				println(graph.FormatEdgeList(edges))
 			}
 		}
 		buffer.Reset()
