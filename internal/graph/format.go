@@ -1,15 +1,13 @@
-package engine
+package graph
 
 import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/jaxon-larsen/graph_db/internal/graph"
 )
 
 // Formats a single node: [Bob] {"hair":"brown"}
-func FormatNode(n *graph.Node) string {
+func FormatNode(n *Node) string {
 	if n == nil {
 		return "No node found"
 	}
@@ -18,7 +16,7 @@ func FormatNode(n *graph.Node) string {
 }
 
 // Formats a single edge: Bob -[Hatred]-> Alice {"weight":999}
-func FormatEdge(e *graph.Edge) string {
+func FormatEdge(e *Edge) string {
 	if e == nil {
 		return "No edge found"
 	}
@@ -27,7 +25,7 @@ func FormatEdge(e *graph.Edge) string {
 }
 
 // Formats a slist of nodes: Nodes (2):\n  [Bob] ...\n  [Alice] ...
-func FormatNodeList(nodes []*graph.Node) string {
+func FormatNodeList(nodes []*Node) string {
 	if len(nodes) == 0 {
 		return "Nodes (0)"
 	}
@@ -40,7 +38,7 @@ func FormatNodeList(nodes []*graph.Node) string {
 }
 
 // Formats a list of edges with a header: Edges (2):\n  Bob -[Hatred]-> Alice {"weight":999}\n...
-func FormatEdgeList(edges []*graph.Edge) string {
+func FormatEdgeList(edges []*Edge) string {
 	if len(edges) == 0 {
 		return "Edges (0)"
 	}
@@ -53,7 +51,7 @@ func FormatEdgeList(edges []*graph.Edge) string {
 }
 
 // Formats a path: Path (n hops):\n[Bob] -> [Alice] -> [Charlie]
-func FormatPath(nodes []*graph.Node) string {
+func FormatPath(nodes []*Node) string {
 	if len(nodes) == 0 {
 		return "No path found"
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jaxon-larsen/graph_db/internal/engine"
+	"github.com/jaxon-larsen/graph_db/internal/graph"
 )
 
 // Intro and REPL
@@ -69,21 +70,38 @@ func main() {
 			return
 		}
 
-		// Currently ignores Nodes and props (all edges returned are always ignored)
-		_, _, status, err := engine.ProcessCommand(cmd)
-
+		nodes, edges, status, err := engine.ProcessCommand(cmd)
 		if err != nil && err.Error() == "Error unexpected EOF" {
 			continue
 		}
 
 		if err != nil {
 			println(err.Error())
-		}
+		} else {
+			if status != "" {
+				println(status)
+			}
 
-		if err == nil && status != "" {
-			println(status)
-		}
+			if nodes != nil {
+				if len(nodes) == 1 {
+					println(graph.FormatNode(nodes[0]))
+				} else if len(nodes) > 1 {
+					println(graph.FormatNodeList(nodes))
+				} else {
+					println("No nodes to print")
+				}
+			}
 
+			if edges != nil {
+				if len(edges) == 1 {
+					println(graph.FormatEdge(edges[0]))
+				} else if len(nodes) > 1 {
+					println(graph.FormatEdgeList(edges))
+				} else {
+					println("No edges to print")
+				}
+			}
+		}
 		buffer.Reset()
 	}
 
