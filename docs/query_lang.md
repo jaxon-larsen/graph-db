@@ -1,7 +1,7 @@
 # Commands
 
-Data in quotes are strings, otherwise it's evaluated as a float/int. We can also support true/false.
-Keywords start with a colon (e.g. `:id`, `:props`, `:del`). Parameters can appear in any order.
+Data in quotes are strings, otherwise it's evaluated as a float/int or true/false
+Keywords start with a colon (e.g. `:id`, `:props`, `:del`).
 Format for <props>: :<key1> <val1> :<key2> <val2>...
 Format for <keys>: :<key1> :<key2>...
 
@@ -63,7 +63,7 @@ Gets all nodes in the path between from and to. Returns an empty list if no path
 #### Neighbors
 View all connections for a node within X hops. :depth defaults to 1. :direction can be in, out, or both (defaults to both). :rel is an optional filter.
 
-    (neighbors :id <identifier> :depth <depth> :direction <in|out|both> :rel <relation>)
+    (neighbors :id <identifier> :depth <depth> :direction <"in"|"out"|"both"> :rel <relation>)
 
 ### Combinable Queries
 

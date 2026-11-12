@@ -151,7 +151,7 @@ func Tokenize(input string) ([]Token, error) {
 }
 
 func isKeywordChar(ch byte) bool {
-	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || (ch >= '0' && ch <= '9')
 }
 
 func isSymbolChar(ch byte) bool {
