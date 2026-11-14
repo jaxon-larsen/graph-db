@@ -146,7 +146,12 @@ func TestRunCommands(t *testing.T) {
 		{
 			name:     "incorrect arg",
 			command:  `(addNode :id "5" :from "6")`,
-			expected: fmt.Errorf("Error expected (<props>)"),
+			expected: fmt.Errorf("Error unexpected keyword :from"),
+		},
+		{
+			name:     "unexpected keyword",
+			command:  `(matchNodes :wrong (:a 1))`,
+			expected: fmt.Errorf("Error unexpected keyword :wrong"),
 		},
 		{
 			name:     "empty props",
@@ -170,7 +175,7 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			name:     "too many args",
-			command:  `(addNode :id "5" :props (:test "six") :from "1")`,
+			command:  `(addNode :id "5" :props (:test "six") :id "1")`,
 			expected: fmt.Errorf("Error too many arguments"),
 		},
 		{
@@ -191,7 +196,7 @@ func TestRunCommands(t *testing.T) {
 	}
 
 	// setup
-	e, _ := NewEngine("test")
+	e, _ := NewEngine(t.TempDir())
 	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
 	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
 	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)
@@ -217,7 +222,7 @@ func TestGetProps(t *testing.T) {
 	tests := []struct {
 		name        string
 		ast         *parser.ASTNode
-		wantAttrs   map[string]any
+		wantProps   map[string]any
 		expectError bool
 	}{
 		{
@@ -238,10 +243,10 @@ func TestGetProps(t *testing.T) {
 					},
 				},
 			},
-			wantAttrs: map[string]any{
-				":name":   "Alice",
-				":age":    30,
-				":active": true,
+			wantProps: map[string]any{
+				"name":   "Alice",
+				"age":    30,
+				"active": true,
 			},
 			expectError: false,
 		},
@@ -249,16 +254,6 @@ func TestGetProps(t *testing.T) {
 			name: "error empty command",
 			ast: &parser.ASTNode{
 				Children: nil,
-			},
-			expectError: true,
-		},
-		{
-			name: "error missing props keyword",
-			ast: &parser.ASTNode{
-				Children: []*parser.ASTNode{
-					{Type: parser.NodeKeyword, Value: ":wrong"},
-					{Type: parser.NodeList},
-				},
 			},
 			expectError: true,
 		},
@@ -354,16 +349,15 @@ func TestGetProps(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			index := 0
-			got, err := getProps(tt.ast, ":props", &index)
+			got, err := getProps(tt.ast, ":props")
 
 			if (err != nil) != tt.expectError {
 				t.Fatalf("getProps() error = %v, expectError %v", err, tt.expectError)
 			}
 
 			if !tt.expectError {
-				if !reflect.DeepEqual(got, tt.wantAttrs) {
-					t.Errorf("getProps() got attrs = %v, want %v", got, tt.wantAttrs)
+				if !reflect.DeepEqual(got, tt.wantProps) {
+					t.Errorf("getProps() got props = %v, want %v", got, tt.wantProps)
 				}
 			}
 		})

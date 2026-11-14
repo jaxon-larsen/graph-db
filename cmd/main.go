@@ -7,17 +7,15 @@ import (
 	"strings"
 
 	"github.com/jaxon-larsen/graph_db/internal/engine"
-	"github.com/jaxon-larsen/graph_db/internal/graph"
 )
 
 // Intro and REPL
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	var buffer strings.Builder
-	// session := &Session{}
 	engine, err := engine.NewEngine("db")
 	if err != nil {
-		println(err.Error())
+		fmt.Println(err.Error())
 		return
 	}
 
@@ -59,7 +57,7 @@ REPL:
 	(exit)					Exit the CLI
 Database:
 	(use :path <dir>)		Open or create a database
-	(execute :path <file)	Run the file
+	(execute :path <file>)	Run the file
 	(compact)				Clean up dead nodes and edges
 	(dump)					Print all nodes and edges
 Mutations:
@@ -86,24 +84,16 @@ Queries:
 			return
 		}
 
-		nodes, edges, status, err := engine.ProcessCommand(cmd)
+		_, _, status, err := engine.ProcessCommand(cmd)
 		if err != nil && err.Error() == "Error unexpected EOF" {
 			continue
 		}
 
 		if err != nil {
-			println(err.Error())
+			fmt.Println(err.Error())
 		} else {
 			if status != "" {
-				println(status)
-			}
-
-			if nodes != nil {
-				println(graph.FormatNodeList(nodes))
-			}
-
-			if edges != nil {
-				println(graph.FormatEdgeList(edges))
+				fmt.Println(status)
 			}
 		}
 		buffer.Reset()
