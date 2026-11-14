@@ -146,7 +146,12 @@ func TestRunCommands(t *testing.T) {
 		{
 			name:     "incorrect arg",
 			command:  `(addNode :id "5" :from "6")`,
-			expected: fmt.Errorf("Error expected (<props>)"),
+			expected: fmt.Errorf("Error unexpected keyword :from"),
+		},
+		{
+			name:     "unexpected keyword",
+			command:  `(matchNodes :wrong (:a 1))`,
+			expected: fmt.Errorf("Error unexpected keyword :wrong"),
 		},
 		{
 			name:     "empty props",
@@ -170,7 +175,7 @@ func TestRunCommands(t *testing.T) {
 		},
 		{
 			name:     "too many args",
-			command:  `(addNode :id "5" :props (:test "six") :from "1")`,
+			command:  `(addNode :id "5" :props (:test "six") :id "1")`,
 			expected: fmt.Errorf("Error too many arguments"),
 		},
 		{
@@ -249,16 +254,6 @@ func TestGetProps(t *testing.T) {
 			name: "error empty command",
 			ast: &parser.ASTNode{
 				Children: nil,
-			},
-			expectError: true,
-		},
-		{
-			name: "error missing props keyword",
-			ast: &parser.ASTNode{
-				Children: []*parser.ASTNode{
-					{Type: parser.NodeKeyword, Value: ":wrong"},
-					{Type: parser.NodeList},
-				},
 			},
 			expectError: true,
 		},
