@@ -83,6 +83,7 @@ func Open(path string) (*GraphDB, error) {
 			if len(p) != 4 {
 				return nil, fmt.Errorf("invalid edge record")
 			}
+			// Only restore edges that are not dangling
 			if db.Nodes[p[0]] != nil && db.Nodes[p[1]] != nil {
 				var props map[string]any
 				if err := json.Unmarshal([]byte(p[3]), &props); err != nil {
@@ -162,6 +163,22 @@ func (db *GraphDB) Compact() error {
 	}
 	if err := os.Rename(edgesTmp, edgesPath); err != nil {
 		_ = os.Remove(edgesTmp)
+		return err
+	}
+	return nil
+}
+
+// DESTROY EVERYTHING
+func (db *GraphDB) Wipe() error {
+	clear(db.InEdges)
+	clear(db.OutEdges)
+	clear(db.Nodes)
+	nodeFile := filepath.Join(db.Path, "nodes.wal")
+	edgeFile := filepath.Join(db.Path, "edges.wal")
+	if err := os.Truncate(nodeFile, 0); err != nil {
+		return err
+	}
+	if err := os.Truncate(edgeFile, 0); err != nil {
 		return err
 	}
 	return nil

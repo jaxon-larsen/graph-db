@@ -191,7 +191,7 @@ func TestRunCommands(t *testing.T) {
 	}
 
 	// setup
-	e := NewEngine(t.TempDir())
+	e, _ := NewEngine(t.TempDir())
 	e.RunCommands(`(addNode :id "1" :props (:test "cat" :tested 14.3 :testing false))`)
 	e.RunCommands(`(addNode :id "2" :props (:test "car" :tested 13 :testing true))`)
 	e.RunCommands(`(addNode :id "3" :props (:test "cat" :tested 14.3 :testing false))`)
@@ -354,8 +354,7 @@ func TestGetProps(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			index := 0
-			got, err := getProps(tt.ast, ":props", &index)
+			got, err := getProps(tt.ast, ":props")
 
 			if (err != nil) != tt.expectError {
 				t.Fatalf("getProps() error = %v, expectError %v", err, tt.expectError)

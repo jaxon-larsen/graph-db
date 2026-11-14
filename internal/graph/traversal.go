@@ -13,6 +13,8 @@ func matchesProps(props map[string]any, where map[string]any) bool {
 		if !exists {
 			return false
 		}
+		// This JSON stuff is done to normalize numeric types
+		// JSON stores nums as float64, while the engine takes int input
 		expectedJSON, _ := json.Marshal(expected)
 		actualJSON, _ := json.Marshal(actual)
 		if string(actualJSON) != string(expectedJSON) {
@@ -100,16 +102,27 @@ func (db *GraphDB) Dump() ([]*Node, []*Edge) {
 }
 
 // Implements BFS, starting at `id`, for `depth` hops
-func (db *GraphDB) Neighbors(id, direction, rel string, depth int) ([]*Node, error) {
-	_, ok := db.Nodes[id]
-	if !ok {
-		return nil, fmt.Errorf("node %s not found", id)
+func (db *GraphDB) Neighbors(source []*Node, direction, rel string, depth int) ([]*Node, error) {
+	if len(source) == 0 {
+		return []*Node{}, nil
 	}
 	if depth < 1 {
 		depth = 1
 	}
-	currentLevel := []string{id}
-	visitedNodes := map[string]bool{id: true}
+	currentLevel := make([]string, 0, len(source))
+	visitedNodes := make(map[string]bool, len(source))
+	initialIDs := make(map[string]bool, len(source))
+	for _, n := range source {
+		if n == nil {
+			continue
+		}
+		if _, ok := db.Nodes[n.ID]; !ok {
+			return nil, fmt.Errorf("node %s not found", n.ID)
+		}
+		currentLevel = append(currentLevel, n.ID)
+		visitedNodes[n.ID] = true
+		initialIDs[n.ID] = true
+	}
 	// Levels represent how many steps away nodes are
 	// Checking `len(currentLevel) > 0` prevents cycles
 	for step := 0; step < depth && len(currentLevel) > 0; step++ {
@@ -146,7 +159,7 @@ func (db *GraphDB) Neighbors(id, direction, rel string, depth int) ([]*Node, err
 	}
 	resultNodes := make([]*Node, 0, len(visitedNodes))
 	for nodeID := range visitedNodes {
-		if nodeID != id {
+		if !initialIDs[nodeID] {
 			resultNodes = append(resultNodes, db.Nodes[nodeID])
 		}
 	}

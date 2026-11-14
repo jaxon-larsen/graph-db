@@ -9,7 +9,7 @@ import (
 // Formats a single node: [Bob] {"hair":"brown"}
 func FormatNode(n *Node) string {
 	if n == nil {
-		return "No node found"
+		return "Node not found"
 	}
 	bytes, _ := json.Marshal(n.Props)
 	return fmt.Sprintf("[%s] %s", n.ID, string(bytes))
@@ -18,7 +18,7 @@ func FormatNode(n *Node) string {
 // Formats a single edge: Bob -[Hatred]-> Alice {"weight":999}
 func FormatEdge(e *Edge) string {
 	if e == nil {
-		return "No edge found"
+		return "Edge not found"
 	}
 	bytes, _ := json.Marshal(e.Props)
 	return fmt.Sprintf("%s -[%s]-> %s %s", e.Source, e.Rel, e.Target, string(bytes))
@@ -60,4 +60,30 @@ func FormatPath(nodes []*Node) string {
 		ids[i] = fmt.Sprintf("[%s]", n.ID)
 	}
 	return fmt.Sprintf("Path (%d hops):\n  %s", len(nodes)-1, strings.Join(ids, " -> "))
+}
+
+// Output for a neighbor command
+func FormatNeighbors(nodes []*Node) string {
+	if len(nodes) == 0 {
+		return "Neighbors (0)"
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Neighbors (%d):", len(nodes))
+	for _, n := range nodes {
+		fmt.Fprintf(&sb, "\n  %s", FormatNode(n))
+	}
+	return sb.String()
+}
+
+// Formats the end of a query
+func FormatResults(nodes []*Node) string {
+	if len(nodes) == 0 {
+		return "Results (0)"
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Results (%d):", len(nodes))
+	for _, n := range nodes {
+		fmt.Fprintf(&sb, "\n  %s", FormatNode(n))
+	}
+	return sb.String()
 }

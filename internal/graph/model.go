@@ -32,8 +32,9 @@ type DB interface {
 	MatchNodes(source []*Node, where map[string]any) []*Node
 	MatchEdges(source, target, rel string, where map[string]any) []*Edge
 	Dump() ([]*Node, []*Edge)
-	Neighbors(id, direction, rel string, depth int) ([]*Node, error)
+	Neighbors(source []*Node, direction, rel string, depth int) ([]*Node, error)
 	ShortestPath(from, to string) ([]*Node, error)
+	Wipe() error
 }
 
 // Creates a new GraphDB

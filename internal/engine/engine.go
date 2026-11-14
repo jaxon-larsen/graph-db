@@ -15,15 +15,15 @@ type Engine struct {
 	graphDB *graph.GraphDB
 }
 
-func NewEngine(path string) *Engine {
+// Initializes db at path, calling Open() to reach existing files
+func NewEngine(path string) (*Engine, error) {
 	db, err := graph.Open(path)
 	if err != nil {
-		_ = os.MkdirAll(path, 0755)
-		db = graph.NewGraph(path)
+		return nil, err
 	}
 	return &Engine{
 		graphDB: db,
-	}
+	}, nil
 }
 
 func (e *Engine) use(path string) error {
@@ -31,14 +31,8 @@ func (e *Engine) use(path string) error {
 	if err != nil {
 		return err
 	}
-func (e *Engine) use(path string) error {
-	newGraph, err := graph.Open(path)
-	if err != nil {
-		return err
-	}
 
 	e.graphDB = newGraph
-	return nil
 	return nil
 }
 
@@ -51,6 +45,7 @@ func (e *Engine) execute(path string) error {
 	return err
 }
 
+// Splits, parses, and executes a command string
 func (e *Engine) ProcessCommand(command string) ([]*graph.Node, []*graph.Edge, string, error) {
 	tokens, err := parser.Tokenize(command)
 	if err != nil {
@@ -73,52 +68,54 @@ func (e *Engine) ProcessCommand(command string) ([]*graph.Node, []*graph.Edge, s
 	return e.RunCommand(astList[0])
 }
 
+// Evaluates an AST node and send its args to the correct function
 func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, string, error) {
 	if ast.Type != parser.NodeList {
 		return nil, nil, "", fmt.Errorf("Error unenclosed token")
 	}
-
 	if ast.Children == nil {
 		return nil, nil, "", fmt.Errorf("Error empty <command>")
 	}
-
-	// Iterate through the parts of the command
-	index := 1 // skip the command name
-
 	if ast.Children[0].Type != parser.NodeSymbol {
 		return nil, nil, "", fmt.Errorf("Error expected <command>")
 	}
 
 	switch ast.Children[0].Value {
 	case "addNode":
-		id, err := getKeyValueString(ast, ":id", &index)
+		id, err := getKeyValueString(ast, ":id")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		props, err := getProps(ast, ":props", &index)
+		props, err := getProps(ast, ":props")
 		if err != nil {
 			return nil, nil, "", err
+		}
+		if len(ast.Children) == 5 && props == nil {
+			return nil, nil, "", fmt.Errorf("Error expected (<props>)")
 		}
 		// Too many arguments
 		if len(ast.Children) > 5 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		return nil, nil, "Successfully added node", e.graphDB.AddNode(id, props)
+		if err := e.graphDB.AddNode(id, props); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Added node [%s]", id), nil
 
 	case "addEdge":
-		source, err := getKeyValueString(ast, ":from", &index)
+		source, err := getKeyValueString(ast, ":from")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
+		target, err := getKeyValueString(ast, ":to")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
+		rel, err := getKeyValueString(ast, ":rel")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		props, err := getProps(ast, ":props", &index)
+		props, err := getProps(ast, ":props")
 		if err != nil {
 			return nil, nil, "", err
 		}
@@ -126,65 +123,75 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		if len(ast.Children) > 9 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		return nil, nil, "Successfully added edge", e.graphDB.AddEdge(source, target, rel, props)
+		if err := e.graphDB.AddEdge(source, target, rel, props); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Added edge %s -[%s]-> %s", source, rel, target), nil
 
 	case "updNode":
-		id, err := getKeyValueString(ast, ":id", &index)
+		id, err := getKeyValueString(ast, ":id")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		attrs, err := getProps(ast, ":props", &index)
-		if err != nil && err.Error() != "Error expected (<props>)" {
+		props, err := getProps(ast, ":props")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		delKeys, err := getKeys(ast, ":del", &index)
-		if err != nil && err.Error() != "Error expected (<keys>)" {
+		delKeys, err := getKeys(ast, ":del")
+		if err != nil {
 			return nil, nil, "", err
 		}
 		// Needs :props or :del
-		if attrs == nil && delKeys == nil {
+		if props == nil && delKeys == nil {
 			return nil, nil, "", fmt.Errorf("Error :props or :del is required")
 		}
 		// Too many arguments
 		if len(ast.Children) > 7 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		return nil, nil, "Successfully updated node", e.graphDB.UpdNode(id, attrs, delKeys)
+		if err := e.graphDB.UpdNode(id, props, delKeys); err != nil {
+			return nil, nil, "", err
+		}
+		node, _ := e.graphDB.GetNode(id)
+		return nil, nil, fmt.Sprintf("Updated node %s", graph.FormatNode(node)), nil
 
 	case "updEdge":
-		source, err := getKeyValueString(ast, ":from", &index)
+		source, err := getKeyValueString(ast, ":from")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
+		target, err := getKeyValueString(ast, ":to")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
+		rel, err := getKeyValueString(ast, ":rel")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		props, err := getProps(ast, ":props", &index)
-		if err != nil && err.Error() != "Error expected props" {
+		props, err := getProps(ast, ":props")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		delKeys, err := getKeys(ast, ":del", &index)
-		if err != nil && err.Error() != "Error expected (<keys>)" {
+		delKeys, err := getKeys(ast, ":del")
+		if err != nil {
 			return nil, nil, "", err
 		}
 		// Needs :props or :del
 		if props == nil && delKeys == nil {
-			return nil, nil, "", fmt.Errorf(":props or :del is required")
+			return nil, nil, "", fmt.Errorf("Error :props or :del is required")
 		}
 		// Too many arguments
 		if len(ast.Children) > 11 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-
-		return nil, nil, "Successfully updated edge", e.graphDB.UpdEdge(source, target, rel, props, delKeys)
+		if err := e.graphDB.UpdEdge(source, target, rel, props, delKeys); err != nil {
+			return nil, nil, "", err
+		}
+		edge, _ := e.graphDB.GetEdge(source, target, rel)
+		return nil, nil, fmt.Sprintf("Updated edge %s", graph.FormatEdge(edge)), nil
 
 	case "delNode":
-		val, err := getKeyValueString(ast, ":id", &index)
+		val, err := getKeyValueString(ast, ":id")
 		if err != nil {
 			return nil, nil, "", err
 		}
@@ -192,19 +199,21 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		if len(ast.Children) > 3 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-
-		return nil, nil, "Successfully deleted node", e.graphDB.DelNode(val)
+		if err := e.graphDB.DelNode(val); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Deleted node [%s]", val), nil
 
 	case "delEdge":
-		source, err := getKeyValueString(ast, ":from", &index)
+		source, err := getKeyValueString(ast, ":from")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
+		target, err := getKeyValueString(ast, ":to")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
+		rel, err := getKeyValueString(ast, ":rel")
 		if err != nil {
 			return nil, nil, "", err
 		}
@@ -212,11 +221,13 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		if len(ast.Children) > 7 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-
-		return nil, nil, "Successfully deleted edge", e.graphDB.DelEdge(source, target, rel)
+		if err := e.graphDB.DelEdge(source, target, rel); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Deleted edge %s -[%s]-> %s", source, rel, target), nil
 	case "matchNodes":
-		props, err := getProps(ast, ":where", &index)
-		if err != nil && err.Error() != "Error expected (<props>)" {
+		props, err := getProps(ast, ":where")
+		if err != nil {
 			return nil, nil, "", err
 		}
 		// Too many arguments
@@ -224,31 +235,32 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		nodes := e.graphDB.MatchNodes(nil, props)
-		return nodes, nil, FormatNodeList(nodes), nil
-		nodes := e.graphDB.MatchNodes(nil, attrs)
-		return nodes, nil, "", nil
+		return nodes, nil, graph.FormatNodeList(nodes), nil
 	case "matchEdges":
-		source, err := getKeyValueString(ast, ":from", &index)
-		if err != nil && err.Error() != "Error expected :from <string>" {
+		source, err := getKeyValueString(ast, ":from")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
-		if err != nil && err.Error() != "Error expected :to <string>" {
+		target, err := getKeyValueString(ast, ":to")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
-		if err != nil && err.Error() != "Error expected :rel <string>" {
+		rel, err := getKeyValueString(ast, ":rel")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		attrs, err := getProps(ast, ":where", &index)
-		if err != nil && err.Error() != "Error expected (<props>)" {
+		props, err := getProps(ast, ":where")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		edges := e.graphDB.MatchEdges(source, target, rel, attrs)
-		return nil, edges, "", nil
+		if len(ast.Children) > 9 {
+			return nil, nil, "", fmt.Errorf("Error too many arguments")
+		}
+		edges := e.graphDB.MatchEdges(source, target, rel, props)
+		return nil, edges, graph.FormatEdgeList(edges), nil
 
 	case "getNode":
-		id, err := getKeyValueString(ast, ":id", &index)
+		id, err := getKeyValueString(ast, ":id")
 		if err != nil {
 			return nil, nil, "", err
 		}
@@ -258,37 +270,38 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		}
 		node, matched := e.graphDB.GetNode(id)
 		if !matched {
-			return nil, nil, "Node not found", nil
-		if !matched {
-			return []*graph.Node{}, nil, "", nil
-		} 
+			return []*graph.Node{}, nil, "Node not found", nil
+		}
 
-		return []*graph.Node{node}, nil, "", nil
+		return []*graph.Node{node}, nil, graph.FormatNode(node), nil
 	case "getEdge":
-		source, err := getKeyValueString(ast, ":from", &index)
+		source, err := getKeyValueString(ast, ":from")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
+		target, err := getKeyValueString(ast, ":to")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
+		rel, err := getKeyValueString(ast, ":rel")
 		if err != nil {
 			return nil, nil, "", err
+		}
+		if len(ast.Children) > 7 {
+			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		edge, matched := e.graphDB.GetEdge(source, target, rel)
 		if !matched {
-			return nil, []*graph.Edge{}, "", nil
+			return nil, []*graph.Edge{}, "Edge not found", nil
 		}
 
-		return []*graph.Node{node}, nil, FormatNode(node), err
+		return nil, []*graph.Edge{edge}, graph.FormatEdge(edge), nil
 	case "path":
-		source, err := getKeyValueString(ast, ":from", &index)
+		source, err := getKeyValueString(ast, ":from")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		target, err := getKeyValueString(ast, ":to", &index)
+		target, err := getKeyValueString(ast, ":to")
 		if err != nil {
 			return nil, nil, "", err
 		}
@@ -300,66 +313,80 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		if err != nil {
 			return nil, nil, "", err
 		}
-		return nodes, nil, FormatPath(nodes), err
+		return nodes, nil, graph.FormatPath(nodes), nil
 
 	case "neighbors":
-		id, err := getKeyValueString(ast, ":id", &index)
+		id, err := getKeyValueString(ast, ":id")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		depth, err := getKeyValueInt(ast, ":depth", &index)
-		if err != nil && err.Error() != "Error expected :depth <int>" {
+		depth, err := getKeyValueInt(ast, ":depth")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		direction, err := getKeyValueString(ast, ":direction", &index)
-		if err != nil && err.Error() != "Error expected :direction <string>" {
+		direction, err := getKeyValueString(ast, ":direction")
+		if err != nil {
 			return nil, nil, "", err
 		}
-		rel, err := getKeyValueString(ast, ":rel", &index)
-		if err != nil && err.Error() != "Error expected :rel <string>" {
+		rel, err := getKeyValueString(ast, ":rel")
+		if err != nil {
 			return nil, nil, "", err
 		}
 		// Too many arguments
 		if len(ast.Children) > 9 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		// NOTE: We need to parse :direction and :rel
-		nodes, err := e.graphDB.Neighbors(id, "both", "", depth)
-		return nodes, nil, fmt.Sprintf("Matched %d nodes", len(nodes)), err
+		node, ok := e.graphDB.GetNode(id)
+		if !ok {
+			return nil, nil, "", fmt.Errorf("node %s not found", id)
+		}
+		nodes, err := e.graphDB.Neighbors([]*graph.Node{node}, direction, rel, depth)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		return nodes, nil, graph.FormatNeighbors(nodes), nil
 
 	case "query":
 		nodes, edges, err := e.query(ast)
-
-		return nodes, edges, "", err
+		if err != nil {
+			return nil, nil, "", err
+		}
+		return nodes, edges, graph.FormatResults(nodes), nil
 	case "compact":
 		// Too many arguments
 		if len(ast.Children) > 1 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		return nil, nil, "Compacted db", e.graphDB.Compact()
+		if err := e.graphDB.Compact(); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, "Database compacted successfully.", nil
 	case "use":
 		// Too many arguments
 		if len(ast.Children) > 3 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		filepath, err := getKeyValueString(ast, ":path", &index)
+		filepath, err := getKeyValueString(ast, ":path")
 		if err != nil {
 			return nil, nil, "", err
 		}
 		if err = e.use(filepath); err != nil {
 			return nil, nil, "", err
 		}
-		return nil, nil, fmt.Sprintf("Using database %s", filepath), nil
+		return nil, nil, fmt.Sprintf("Using database at: %s", filepath), nil
 	case "execute":
 		// Too many arguments
 		if len(ast.Children) > 3 {
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
-		filepath, err := getKeyValueString(ast, ":path", &index)
+		filepath, err := getKeyValueString(ast, ":path")
 		if err != nil {
 			return nil, nil, "", err
 		}
-		return nil, nil, fmt.Sprintf("Running file %s...", filepath), e.execute(filepath)
+		if err := e.execute(filepath); err != nil {
+			return nil, nil, "", err
+		}
+		return nil, nil, fmt.Sprintf("Running file %s...", filepath), nil
 
 	case "dump":
 		// Too many arguments
@@ -367,7 +394,15 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 			return nil, nil, "", fmt.Errorf("Error too many arguments")
 		}
 		nodes, edges := e.graphDB.Dump()
-		return nodes, nil, fmt.Sprintf("%s\n%s", FormatNodeList(nodes), FormatEdgeList(edges)), nil
+		return nodes, edges, fmt.Sprintf("%s\n%s", graph.FormatNodeList(nodes), graph.FormatEdgeList(edges)), nil
+	case "wipe":
+		if len(ast.Children) > 1 {
+			return nil, nil, "", fmt.Errorf("Error too many arguments")
+		}
+		if err := e.graphDB.Wipe(); err != nil {
+			return nil, nil, "", fmt.Errorf("Destruction error ):")
+		}
+		return nil, nil, "DESTROYED IT ALL", nil
 	default:
 		return nil, nil, "", fmt.Errorf("Error invalid <command> name %s", ast.Children[0].Value)
 	}
@@ -396,116 +431,89 @@ func (e *Engine) RunCommands(command string) error {
 	return nil
 }
 
-// TODO: getEdge and matchEdges
-
-func getKeyValueString(ast *parser.ASTNode, keyName string, index *int) (string, error) {
-	// Make sure the command is not empty
+// Searches command's children for the correct keyword and returns the corresponding value
+// Purpose is to make args in any order possible
+func findKey(ast *parser.ASTNode, keyName string) (*parser.ASTNode, error) {
 	if ast.Children == nil {
-		return "", fmt.Errorf("Error empty <command>")
+		return nil, fmt.Errorf("Error empty <command>")
 	}
-
-	// Make sure there are at least 2 more nodes
-	if *index+1 >= len(ast.Children) {
-		return "", fmt.Errorf("Error expected %s <string>", keyName)
+	for i, child := range ast.Children {
+		// Is it a keyword and has the correct name?
+		if child.Type == parser.NodeKeyword && child.Value == keyName {
+			// Is it the last item?
+			if i+1 >= len(ast.Children) {
+				return nil, fmt.Errorf("Error expected %s <value>", keyName)
+			}
+			// Return its value
+			return ast.Children[i+1], nil
+		}
 	}
-
-	if ast.Children[*index].Type != parser.NodeKeyword || ast.Children[*index].Value != keyName {
-		return "", fmt.Errorf("Error expected %s <string>", keyName)
-	}
-
-	if ast.Children[*index+1].Type != parser.NodeString {
-		return "", fmt.Errorf("Error expected <string>")
-	}
-	value := ast.Children[*index+1].Value
-	// Move the index past the key value pair
-	*index += 2
-	return value, nil
+	// Keyword not found
+	return nil, nil
 }
 
-func getKeyValueInt(ast *parser.ASTNode, keyName string, index *int) (int, error) {
-	// Make sure the command is not empty
-	if ast.Children == nil {
-		return 0, fmt.Errorf("Error empty <command>")
+func getKeyValueString(ast *parser.ASTNode, keyName string) (string, error) {
+	node, err := findKey(ast, keyName)
+	if err != nil {
+		return "", fmt.Errorf("Error expected %s <string>", keyName)
 	}
+	if node == nil {
+		return "", nil
+	}
+	if node.Type != parser.NodeString {
+		return "", fmt.Errorf("Error expected <string>")
+	}
+	return node.Value, nil
+}
 
-	// Make sure there are at least 2 more nodes
-	if *index+1 >= len(ast.Children) {
+func getKeyValueInt(ast *parser.ASTNode, keyName string) (int, error) {
+	node, err := findKey(ast, keyName)
+	if err != nil {
 		return 0, fmt.Errorf("Error expected %s <int>", keyName)
 	}
-
-	if ast.Children[*index].Type != parser.NodeKeyword || ast.Children[*index].Value != keyName {
-		return 0, fmt.Errorf("Error expected %s <int>", keyName)
+	if node == nil {
+		return 0, nil
 	}
-
-	if ast.Children[*index+1].Type != parser.NodeNumber {
+	if node.Type != parser.NodeNumber {
 		return 0, fmt.Errorf("Error expected <int>")
 	}
-	value := ast.Children[*index+1].Value
-
-	// Move the index past the key value pair
-	*index += 2
-
-	if n, err := strconv.Atoi(value); err == nil {
+	if n, err := strconv.Atoi(node.Value); err == nil {
 		return n, nil
 	}
 	return 0, fmt.Errorf("Error expected <int>")
 }
 
-func getProps(ast *parser.ASTNode, KeyName string, index *int) (map[string]any, error) {
-	// Make sure the command is not empty
-	if ast.Children == nil {
-		return nil, fmt.Errorf("Error empty <command>")
+func getProps(ast *parser.ASTNode, keyName string) (map[string]any, error) {
+	node, err := findKey(ast, keyName)
+	if err != nil {
+		return nil, fmt.Errorf("Error expected <props>")
 	}
-
-	// No attrs
-	if *index == len(ast.Children) {
+	if node == nil {
 		return nil, nil
 	}
-
-	// Make sure there are at least 2 more nodes
-	if *index+1 >= len(ast.Children) {
+	if node.Type != parser.NodeList {
 		return nil, fmt.Errorf("Error expected (<props>)")
 	}
-
-	// Make sure there is a keyword called :props
-	if ast.Children[*index].Type != parser.NodeKeyword || ast.Children[*index].Value != KeyName {
-		return nil, fmt.Errorf("Error expected (<props>)")
-	}
-
-	// Make sure there is a NodeList
-	if ast.Children[*index+1].Type != parser.NodeList {
-		return nil, fmt.Errorf("Error expected (<props>)")
-	}
-
-	props := map[string]any{}
-
-	propNode := ast.Children[*index+1]
-	// Move past :props and (<props>)
-	*index += 2
-
-	if propNode.Children == nil {
+	if node.Children == nil {
 		return nil, fmt.Errorf("Error empty (<props>)")
 	}
 
-	propIndex := 0
-	for propIndex < len(propNode.Children) {
-		key := propNode.Children[propIndex]
-
+	props := map[string]any{}
+	for i := 0; i < len(node.Children); i += 2 {
+		key := node.Children[i]
 		if key.Type != parser.NodeKeyword {
 
 			return nil, fmt.Errorf("Error expected <key>")
 		}
 
-		propIndex++
-
-		if propIndex >= len(propNode.Children) {
+		if i+1 >= len(node.Children) {
 			return nil, fmt.Errorf("Error expected <key> <value>")
 		}
-		value := propNode.Children[propIndex]
+		value := node.Children[i+1]
 
 		k := strings.TrimPrefix(key.Value, ":")
 		if _, exists := props[k]; exists {
-			return nil, fmt.Errorf("Error duplicate key %s", key.Value)
+			return nil, fmt.Errorf("Error duplicate <key> %s", key.Value)
 		}
 
 		switch value.Type {
@@ -529,45 +537,21 @@ func getProps(ast *parser.ASTNode, KeyName string, index *int) (map[string]any, 
 		default:
 			return nil, fmt.Errorf("Error expected <value>")
 		}
-
-		propIndex++
 	}
-
-	*index += 2
-
 	return props, nil
 }
 
-func getKeys(ast *parser.ASTNode, keyName string, index *int) ([]string, error) {
-	// Make sure the command is not empty
-	if ast.Children == nil {
-		return nil, fmt.Errorf("Error empty <command>")
+func getKeys(ast *parser.ASTNode, keyName string) ([]string, error) {
+	keysNode, err := findKey(ast, keyName)
+	if err != nil {
+		return nil, fmt.Errorf("Error expected (<keys>)")
 	}
-
-	// No keys
-	if *index == len(ast.Children) {
+	if keysNode == nil {
 		return nil, nil
 	}
-
-	// Make sure there are at least 2 more nodes
-	if *index+1 > len(ast.Children) {
+	if keysNode.Type != parser.NodeList {
 		return nil, fmt.Errorf("Error expected (<keys>)")
 	}
-
-	// Make sure there is a keyword called :keys
-	if ast.Children[*index].Type != parser.NodeKeyword || ast.Children[*index].Value != keyName {
-		return nil, fmt.Errorf("Error expected (<keys>)")
-	}
-
-	// Make sure there is a NodeList
-	if ast.Children[*index+1].Type != parser.NodeList {
-		return nil, fmt.Errorf("Error expected (<keys>)")
-	}
-
-	keysNode := ast.Children[*index+1]
-	// Move past :keys and (<keys>)
-	*index += 2
-
 	if keysNode.Children == nil {
 		return nil, fmt.Errorf("Error empty (<keys>)")
 	}
@@ -584,6 +568,20 @@ func getKeys(ast *parser.ASTNode, keyName string, index *int) ([]string, error) 
 	return keys, nil
 }
 
+// Remove duplicate nodes in between (query) steps
+func deduplicateNodes(nodes []*graph.Node) []*graph.Node {
+	seen := make(map[string]bool, len(nodes))
+	result := make([]*graph.Node, 0, len(nodes))
+	for _, n := range nodes {
+		if n != nil && !seen[n.ID] {
+			seen[n.ID] = true
+			result = append(result, n)
+		}
+	}
+	return result
+}
+
+// Run a query pipeline
 func (e *Engine) query(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, error) {
 	if ast.Type != parser.NodeList {
 		return nil, nil, fmt.Errorf("Error unenclosed token")
@@ -617,29 +615,62 @@ func (e *Engine) query(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, error
 		return nil, nil, fmt.Errorf("Error expected <match command> in <query command>")
 	}
 
+	nodes = deduplicateNodes(nodes)
+	if len(nodes) == 0 {
+		return []*graph.Node{}, nil, nil
+	}
+
 	for i := 2; i < len(ast.Children); i++ {
-		// Proccess
+		// Process
 		modifier := ast.Children[i]
 
-		if modifier.Type != parser.NodeList || match.Children == nil {
+		if modifier.Type != parser.NodeList || len(modifier.Children) == 0 {
 			return nil, nil, fmt.Errorf("Error expected <modifier command> in <query command>")
 		}
 
-		index := 1
 		switch modifier.Children[0].Value {
 		case "matchNodes":
 			if len(modifier.Children) > 3 {
 				return nil, nil, fmt.Errorf("Error too many arguments")
 			}
-			attrs, err := getProps(modifier, ":where", &index)
+			props, err := getProps(modifier, ":where")
 			if err != nil {
 				return nil, nil, err
 			}
-			nodes = e.graphDB.MatchNodes(nodes, attrs)
+			nodes = e.graphDB.MatchNodes(nodes, props)
 		case "neighbors":
-			//todo
+			if len(modifier.Children) > 7 {
+				return nil, nil, fmt.Errorf("Error too many arguments")
+			}
+			depth := 1
+			direction := "both"
+			rel := ""
+			if d, err := getKeyValueInt(modifier, ":depth"); err != nil {
+				return nil, nil, err
+			} else if d > 0 {
+				depth = d
+			}
+			if dir, err := getKeyValueString(modifier, ":direction"); err != nil {
+				return nil, nil, err
+			} else if dir != "" {
+				direction = dir
+			}
+			if r, err := getKeyValueString(modifier, ":rel"); err != nil {
+				return nil, nil, err
+			} else if r != "" {
+				rel = r
+			}
+			var err error
+			nodes, err = e.graphDB.Neighbors(nodes, direction, rel, depth)
+			if err != nil {
+				return nil, nil, err
+			}
 		default:
-			return nil, nil, fmt.Errorf("Error invalid <modifier command> %s", modifier.Value)
+			return nil, nil, fmt.Errorf("Error invalid <modifier command> %s", modifier.Children[0].Value)
+		}
+		nodes = deduplicateNodes(nodes)
+		if len(nodes) == 0 {
+			return []*graph.Node{}, nil, nil
 		}
 	}
 	return nodes, nil, nil
