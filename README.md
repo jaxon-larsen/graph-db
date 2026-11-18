@@ -6,7 +6,7 @@ Authors: Joshua Slaugh and Jaxon Larsen
 
 Welcome to our graph database project! We have completed the imperative implementation and are getting started on the functional one.
 
-A graph database is just a fancier version of a graph data structure with persistence. We've also created a query language to interact with the database. There are nodes, which have properties like "type", edges that connect nodes and also have properites like "weight." The database engine manipulates and traversese these nodes and edges. View our model in code [here](internal/graph/model.go).
+A graph database is just a fancier version of a graph data structure with persistence. We've also created a query language to interact with the database. There are nodes, which have properties (like "type"), and edges that connect nodes and also have properites (like "weight"). The database engine manipulates and traverses these nodes and edges. View our model in code [here](internal/graph/model.go).
 
 ## Getting Started
 
