@@ -6,6 +6,8 @@ Authors: Joshua Slaugh and Jaxon Larsen
 
 Welcome to our graph database project! We have completed the imperative implementation and are getting started on the functional one.
 
+A graph database is just a fancier version of a graph data structure with persistence. We've also created a query language to interact with the database. There are nodes, which have properties like "type", edges that connect nodes and also have properites like "weight." The database engine manipulates and traversese these nodes and edges. View our model in code [here](internal/graph/model.go).
+
 ## Getting Started
 
 ### Prerequisites
@@ -35,11 +37,11 @@ Or, try running `(execute :path "scripts/test_graph")` to read in commands from 
 
 ## Design
 
-Our project consists of an implementation of the query language, the user interface (a REPL) which takes in the language, the parser, which parses the user's strings, and the database engine, which manipulates data based on the commands sent by the parser, and saves changes to persistent storage.
+Our project consists of an implementation of the query language, the user interface (code [here](cmd/main.go)) which takes in the language, the [parser](internal/parser/parser.go), which parses the user's strings, and the database [engine](internal/engine/engine.go), which manipulates data based on the commands sent by the parser, and saves changes to persistent storage.
 
-The parser is split into two parts, the parser and the lexer. The lexer converts the string input to tokens. The parser converts the tokens into syntax tree nodes which match the structure of the commands. The execution engine acts as the bridge between the parser and the storage. It exposes the public user interface. The REPL is a user of the engine's interface. It takes user input and passes it to the engine then displays the output it gets back.
+The parser is split into two parts, the parser and the [lexer](internal/parser/lexer.go). The lexer converts the string input to tokens. The parser converts the tokens into syntax tree nodes which match the structure of the commands. The execution engine acts as the bridge between the parser and the [storage](internal/graph/storage.go). It exposes the public user interface. The REPL is a user of the engine's interface. It takes user input, passes it to the engine, and then displays the output it gets back.
 
-While running, the program stores the graph in memory. CRUD actions run immediately on this in-memory struct, and each is also applied to a write-ahead log (WAL), which acts as our persistent database storage, split into two files: an edge file and a node file. For instance, when a node is added, a line (or record) is appended to the node file. When an edge is deleted, a record is appended to the edge file. The original, obsolete addition record is retained until the database compacts upon user command. The same applies to updates. The most recent record is the canonical one.
+While running, the program stores the graph in memory. [CRUD](internal/graph/crud.go) actions run immediately on this in-memory struct, and each is also applied to a write-ahead log (WAL), which acts as our persistent database storage, split into two files: an edge file and a node file. For instance, when a node is added, a line (or record) is appended to the node file. When an edge is deleted, a record is appended to the edge file. The original, obsolete addition record is retained until the database compacts upon user command. The same applies to updates. The most recent record is the canonical one.
 
 ### Project Structure
 
