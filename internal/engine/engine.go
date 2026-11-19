@@ -26,6 +26,7 @@ func NewEngine(path string) (*Engine, error) {
 	}, nil
 }
 
+// Switches to a new db engine at path
 func (e *Engine) use(path string) error {
 	newGraph, err := graph.Open(path)
 	if err != nil {
@@ -36,6 +37,7 @@ func (e *Engine) use(path string) error {
 	return nil
 }
 
+// Executes instructions in a file
 func (e *Engine) execute(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -68,6 +70,42 @@ func (e *Engine) ProcessCommand(command string) ([]*graph.Node, []*graph.Edge, s
 	return e.RunCommand(astList[0])
 }
 
+// Allowed keywords per command
+var commandKeywords = map[string][]string{
+	"addNode":    {":id", ":props"},
+	"addEdge":    {":from", ":to", ":rel", ":props"},
+	"updNode":    {":id", ":props", ":del"},
+	"updEdge":    {":from", ":to", ":rel", ":props", ":del"},
+	"delNode":    {":id"},
+	"delEdge":    {":from", ":to", ":rel"},
+	"matchNodes": {":where"},
+	"matchEdges": {":from", ":to", ":rel", ":where"},
+	"getNode":    {":id"},
+	"getEdge":    {":from", ":to", ":rel"},
+	"path":       {":from", ":to"},
+	"neighbors":  {":id", ":depth", ":direction", ":rel"},
+	"query":      {},
+	"use":        {":path"},
+	"execute":    {":path"},
+	"compact":    {},
+	"dump":       {},
+	"wipe":       {},
+}
+
+// Ensures correct keywords are used
+func validateKeywords(ast *parser.ASTNode, allowed []string) error {
+	allowedMap := make(map[string]bool, len(allowed))
+	for _, k := range allowed {
+		allowedMap[k] = true
+	}
+	for _, child := range ast.Children {
+		if child.Type == parser.NodeKeyword && !allowedMap[child.Value] {
+			return fmt.Errorf("Error unexpected keyword %s", child.Value)
+		}
+	}
+	return nil
+}
+
 // Evaluates an AST node and send its args to the correct function
 func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, string, error) {
 	if ast.Type != parser.NodeList {
@@ -80,7 +118,16 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		return nil, nil, "", fmt.Errorf("Error expected <command>")
 	}
 
-	switch ast.Children[0].Value {
+	cmdName := ast.Children[0].Value
+	allowed, ok := commandKeywords[cmdName]
+	if !ok {
+		return nil, nil, "", fmt.Errorf("Error invalid <command> name %s", cmdName)
+	}
+	if err := validateKeywords(ast, allowed); err != nil {
+		return nil, nil, "", err
+	}
+
+	switch cmdName {
 	case "addNode":
 		id, err := getKeyValueString(ast, ":id")
 		if err != nil {
@@ -89,9 +136,6 @@ func (e *Engine) RunCommand(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, 
 		props, err := getProps(ast, ":props")
 		if err != nil {
 			return nil, nil, "", err
-		}
-		if len(ast.Children) == 5 && props == nil {
-			return nil, nil, "", fmt.Errorf("Error expected (<props>)")
 		}
 		// Too many arguments
 		if len(ast.Children) > 5 {
@@ -630,6 +674,9 @@ func (e *Engine) query(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, error
 
 		switch modifier.Children[0].Value {
 		case "matchNodes":
+			if err := validateKeywords(modifier, []string{":where"}); err != nil {
+				return nil, nil, err
+			}
 			if len(modifier.Children) > 3 {
 				return nil, nil, fmt.Errorf("Error too many arguments")
 			}
@@ -639,6 +686,9 @@ func (e *Engine) query(ast *parser.ASTNode) ([]*graph.Node, []*graph.Edge, error
 			}
 			nodes = e.graphDB.MatchNodes(nodes, props)
 		case "neighbors":
+			if err := validateKeywords(modifier, []string{":depth", ":direction", ":rel"}); err != nil {
+				return nil, nil, err
+			}
 			if len(modifier.Children) > 7 {
 				return nil, nil, fmt.Errorf("Error too many arguments")
 			}

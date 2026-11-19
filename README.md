@@ -1,1 +1,107 @@
 # CS 4450 Graph Database Project
+
+Authors: Joshua Slaugh and Jaxon Larsen
+
+## Background
+
+Welcome to our graph database project! We have completed the imperative implementation and are getting started on the functional one.
+
+A graph database is just a fancier version of a graph data structure with persistence. We've also created a query language to interact with the database. There are nodes, which have properties (like "type"), and edges that connect nodes and also have properites (like "weight"). The database engine manipulates and traverses these nodes and edges. View our model in code [here](internal/graph/model.go).
+
+## Getting Started
+
+### Prerequisites
+* Go 1.25+
+
+### Running the REPL
+```bash
+go run ./cmd
+```
+By default, the REPL opens or creates a database (two .wal files) in the `./db/` directory. You can switch to a new database using `(use :path <dir>)`.
+
+### Running Tests
+```bash
+go test ./...
+```
+
+### Example Queries
+```
+graph> (addNode :id "alice" :props (:role "admin" :age 30))
+graph> (addNode :id "bob" :props (:role "user"))
+graph> (addEdge :from "alice" :to "bob" :rel "manages")
+graph> (matchNodes :where (:role "admin"))
+graph> (path :from "alice" :to "bob")
+```
+
+Or, try running `(execute :path "scripts/test_graph")` to read in commands from a file. View the full language specification [here](docs/query_lang.md).
+
+## Design
+
+Our project consists of an implementation of the query language, the user interface (code [here](cmd/main.go)) which takes in the language, the [parser](internal/parser/parser.go), which parses the user's strings, and the database [engine](internal/engine/engine.go), which manipulates data based on the commands sent by the parser, and saves changes to persistent storage.
+
+The parser is split into two parts, the parser and the [lexer](internal/parser/lexer.go). The lexer converts the string input to tokens. The parser converts the tokens into syntax tree nodes which match the structure of the commands. The execution engine acts as the bridge between the parser and the [storage](internal/graph/storage.go). It exposes the public user interface. The REPL is a user of the engine's interface. It takes user input, passes it to the engine, and then displays the output it gets back.
+
+While running, the program stores the graph in memory. [CRUD](internal/graph/crud.go) actions run immediately on this in-memory struct, and each is also applied to a write-ahead log (WAL), which acts as our persistent database storage, split into two files: an edge file and a node file. For instance, when a node is added, a line (or record) is appended to the node file. When an edge is deleted, a record is appended to the edge file. The original, obsolete addition record is retained until the database compacts upon user command. The same applies to updates. The most recent record is the canonical one.
+
+### Project Structure
+
+```
+└── 📁cmd
+    ├── main.go - Entrypoint. Runs the REPL.
+└── 📁docs
+    ├── db_schema.md - How data is persisted.
+    ├── format.md - Output of commands.
+    ├── query_lang.md - Syntax and functionality of commands.
+└── 📁internal
+    └── 📁engine
+        ├── engine_test.go
+        ├── engine.go - Orchestrates running of commands and queries.
+    └── 📁graph
+        ├── crud.go - Handles adding and deleting from the database.
+        ├── format.go - Helper functions for displaying information.
+        ├── model.go - Defines the DB structure and interface.
+        ├── storage.go - Implements interaction with the database.
+        ├── traversal.go - Graph traversal algorithms.
+    └── 📁parser
+        ├── ast.go - Defines AST node types.
+        ├── lexer_test.go
+        ├── lexer.go - Turns queries into tokens.
+        ├── parser_test.go
+        ├── parser.go - Turns tokens into an AST.
+        ├── token.go - Defines token types.
+├── .gitignore
+├── go.mod
+└── README.md
+``` 
+
+### Language and Database Specification
+
+Before starting the project, we ensured that we had a robust idea of what we were building. We developed early versions of our [database schema](docs/db_schema.md) (mostly Jaxon's work) and [query language](docs/query_lang.md) (mostly Joshua's work). As we built, we updated the documentation to keep it current.
+
+## Challenges
+
+* Staying organized as a team.
+* Determining exactly how to format the language and storage.
+* Chaining commands together with `query` and allowing for keywords in any order led to many function rewrites.
+* Staying in scope and not adding a bunch of new things.
+
+## Go
+
+* Go is fast to run and quick to compile, making iteration easy.
+* A strict compiler and linter that catch problems like misnamed variables early on.
+* Go's syntax is simple with very few keywords.
+* Strong typing makes defining data structures and AST processing easy.
+* A lot of boilerplate for error catching.
+
+## Limitations
+
+* Although we have a few good tests, overall coverage is spotty. 
+* We have many ideas and not enough time to implement them (converting to another graph format, concurrency and asynchronous features, etc.).
+* The entire graph is always loaded into RAM.
+* No indexing is present.
+* No comments are possible.
+
+## Next Steps
+
+* Functional implementation.
+* Giving the query language and engine cool names.

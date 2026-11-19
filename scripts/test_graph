@@ -1,0 +1,18 @@
+(addNode :id "alice" :props (:name "Alice" :role "Lead" :level 5 :active true))
+(addNode :id "bob" :props (:name "Bob" :role "Developer" :level 3 :active true))
+(addNode :id "charlie" :props (:name "Charlie" :role "Developer" :level 2 :active true))
+(addNode :id "diana" :props (:name "Diana" :role "Designer" :level 4 :active true))
+(addNode :id "edward" :props (:name "Edward" :role "Intern" :level 1 :active false))
+(addNode :id "frank")
+
+(addEdge :from "alice" :to "bob" :rel "manages" :props (:since 2021 :rating 5))
+(addEdge :from "alice" :to "charlie" :rel "manages" :props (:since 2023 :rating 4))
+(addEdge :from "bob" :to "charlie" :rel "collaborates" :props (:projects 3))
+(addEdge :from "bob" :to "diana" :rel "collaborates" :props (:projects 2))
+(addEdge :from "diana" :to "edward" :rel "mentors")
+(addEdge :from "edward" :to "frank" :rel "friend")
+
+(updNode :id "bob" :props (:level 4))
+(updEdge :from "alice" :to "bob" :rel "manages" :props (:rating 5))
+
+(compact)
