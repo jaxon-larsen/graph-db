@@ -36,7 +36,7 @@ racket main.rkt
 To run Racket tests:
 ```bash
 cd racket
-raco test .
+raco test tests
 ```
 
 ### Example Queries
@@ -90,14 +90,20 @@ While running, the program stores the graph in memory. [CRUD](go/internal/graph/
 │   │       └── token.go
 │   └── go.mod
 ├── 📁racket - Functional implementation
-│   ├── 📁engine
-│   ├── 📁graph
-│   ├── 📁parser
 │   ├── 📁scribblings
 │   │   └── graph_db_racket.scrbl
+│   ├── 📁src
+│   │   └── 📁parser
+│   │       ├── ast.rkt
+│   │       ├── lexer.rkt
+│   │       ├── parser.rkt
+│   │       └── token.rkt
+│   ├── 📁tests
+│   │   └── 📁parser
+│   │       ├── lexer_test.rkt
+│   │       └── parser_test.rkt
 │   ├── info.rkt
-│   ├── main.rkt
-│   └── README.md
+│   └── main.rkt
 ├── .gitignore
 └── README.md
 ``` 
