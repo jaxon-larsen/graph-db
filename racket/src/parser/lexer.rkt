@@ -26,7 +26,7 @@
                  (get-tokens str token-end (cons (token 'string (escape-string (substring str (+ token-start 1) (- token-end 1)))) tokens)))]
           [#\: (let ([token-end (consume-keyword str (+ token-start 1))])
                  (get-tokens str token-end (cons (token 'keyword (substring str token-start token-end)) tokens)))]
-          [(or #\- (? char-numeric?)) (let ([token-end (consume-number str (+ token-start 1))])
+          [(or #\- (? char-numeric?)) (let ([token-end (consume-number str token-start)])
                                         (get-tokens str token-end (cons (token 'number (substring str token-start token-end)) tokens)))]
           [(? is-symbol-char?) (let* ([token-end (consume-symbol str (+ token-start 1))]
                                       [sym (substring str token-start token-end)])
