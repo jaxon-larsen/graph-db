@@ -1,50 +1,64 @@
-#lang racket/base
-
-(module+ test
-  (require rackunit))
-
-;; Notice
-;; To install (from within the package directory):
-;;   $ raco pkg install
-;; To install (once uploaded to pkgs.racket-lang.org):
-;;   $ raco pkg install <<name>>
-;; To uninstall:
-;;   $ raco pkg remove <<name>>
-;; To view documentation:
-;;   $ raco docs <<name>>
-;;
-;; For your convenience, we have included LICENSE-MIT and LICENSE-APACHE files.
-;; If you would prefer to use a different license, replace those files with the
-;; desired license.
-;;
-;; Some users like to add a `private/` directory, place auxiliary files there,
-;; and require them in `main.rkt`.
-;;
-;; See the current version of the racket style guide here:
-;; http://docs.racket-lang.org/style/index.html
-
-;; Code here
+#lang racket
 
 
+(require "./src/engine/engine.rkt")
 
-(module+ test
-  ;; Any code in this `test` submodule runs when this file is run using DrRacket
-  ;; or with `raco test`. The code here does not run when this file is
-  ;; required by another module.
+; Run REPL
+(define (run-repl)
+  (displayln "Welcome to the Graph DB CLI! Get started with (help).")
+  (with-handlers ([exn:break?
+                   (lambda (e)
+                     (newline)
+                     (exit 0))])
+    (repl-loop "db")))
 
-  (check-equal? (+ 2 2) 4))
+; Handle looping for repl
+(define (repl-loop db)
+  (define result (read-one-command db))
+  (displayln result)
+  (repl-loop db))
+  
+; Run a single command
+(define (read-one-command db [acc ""])
+  (display (if (string=? acc "")
+               "graph> "
+               "    -> "))
+  (flush-output)
+  (define input (read-line (current-input-port) 'any))
+  (cond
+    [(string=? input "") (read-one-command db acc)]
+    [(string=? (string-trim input) "(exit)") (exit 0)]
+    [(string=? (string-trim input) "(help)") (displayln "Available commands:
+REPL:
+        (help)					Output commands
+        (exit)					Exit the CLI
+Database:
+        (use :path <dir>)		Open or create a database
+        (execute :path <file>)	Run the file
+        (compact)				Clean up dead nodes and edges
+        (dump)					Print all nodes and edges
+Mutations:
+        (addNode :id <identifier> :props (<props>))
+        (addEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
+        (updNode :id <identifier> :props (<props>) :del (<keys>))
+        (updEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>) :del (<keys>))
+        (delNode :id <identifier>)
+        (delEdge :from <identifier 1> :to <identifier 2> :rel <relation>)
+Queries:
+        (matchNodes :where (<props>))
+        (getNode :id <identifier>)
+        (matchEdges :from <identifier 1> :to <identifier 2> :rel <relation> :where (<props>))
+        (getEdge :from <identifier 1> :to <identifier 2> :rel <relation>)
+        (path :from <identifier 1> :to <identifier 2>)
+        (neighbors :id <identifier> :depth <depth> :direction <\"in\"|\"out\"|\"both\"> :rel <relation>)
+        (query <match command> [<modifier>...])
+                                ")]
+    [else (with-handlers ([exn:fail?
+                           (lambda (e)
+                             (define msg (exn-message e))
+                             (if (regexp-match? #rx"Error unexpected EOF" msg)
+                                 (read-one-command db (string-append acc "\n" input))
+                                 (displayln msg)))])
+            (process-command db (string-append acc "\n" input)))]))
 
-(module+ main
-  ;; (Optional) main submodule. Put code here if you need it to be executed when
-  ;; this file is run using DrRacket or the `racket` executable.  The code here
-  ;; does not run when this file is required by another module. Documentation:
-  ;; http://docs.racket-lang.org/guide/Module_Syntax.html#%28part._main-and-test%29
-
-  (require racket/cmdline)
-  (define who (box "world"))
-  (command-line
-    #:program "my-program"
-    #:once-each
-    [("-n" "--name") name "Who to say hello to" (set-box! who name)]
-    #:args ()
-    (printf "hello ~a~n" (unbox who))))
+(run-repl)
