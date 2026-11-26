@@ -2,7 +2,9 @@
 
 (require "../parser/ast.rkt" "../parser/lexer.rkt" "../parser/token.rkt" "../parser/parser.rkt")
 
-(provide run-command run-commands process-command)
+(provide run-command run-commands process-command struct-out cmd-result)
+
+(struct cmd-result (nodes edges status db))
 
 
 ; Run a command on the db and return the nodes, edges, and status
