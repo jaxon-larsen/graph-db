@@ -1,23 +1,25 @@
 #lang racket
 
-
-(require "./src/engine/engine.rkt")
+(require "./src/engine/engine.rkt" "./src/graph/storage.rkt")
 
 ; Run REPL
 (define (run-repl)
   (displayln "Welcome to the Graph DB CLI! Get started with (help).")
   (with-handlers ([exn:break?
-                   (lambda (e)
+                   (lambda (_e)
                      (newline)
                      (exit 0))])
-    (repl-loop "db")))
+    (repl-loop (open "db"))))
 
 ; Handle looping for repl
 (define (repl-loop db)
   (define result (read-one-command db))
-  (displayln result)
-  (repl-loop db))
-  
+  (cond [(cmd-result? result)
+         (when (non-empty-string? (cmd-result-status result)) ; when command runs
+           (displayln (cmd-result-status result))) ; print message
+         (repl-loop (cmd-result-db result))] ; use new db
+        [else (repl-loop db)])) ; use unchanged db
+
 ; Run a single command
 (define (read-one-command db [acc ""])
   (display (if (string=? acc "")

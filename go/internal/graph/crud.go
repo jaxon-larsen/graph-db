@@ -47,7 +47,7 @@ func (db *GraphDB) AddNode(id string, props map[string]any) error {
 		return err
 	}
 	line := fmt.Sprintf("+%s|%s", id, string(bytes))
-	if err := db.appendLine("nodes.wal", line); err != nil {
+	if err := db.appendLines("nodes.wal", line); err != nil {
 		return err
 	}
 	db.Nodes[id] = &Node{ID: id, Props: props}
@@ -85,7 +85,7 @@ func (db *GraphDB) AddEdge(source, target, rel string, props map[string]any) err
 		return err
 	}
 	line := fmt.Sprintf("+%s|%s|%s|%s", source, target, rel, string(bytes))
-	if err := db.appendLine("edges.wal", line); err != nil {
+	if err := db.appendLines("edges.wal", line); err != nil {
 		return err
 	}
 	db.OutEdges[source] = append(db.OutEdges[source], edge)
@@ -113,7 +113,7 @@ func (db *GraphDB) UpdNode(id string, props map[string]any, delKeys []string) er
 		return err
 	}
 	line := fmt.Sprintf("+%s|%s", id, string(bytes))
-	if err := db.appendLine("nodes.wal", line); err != nil {
+	if err := db.appendLines("nodes.wal", line); err != nil {
 		return err
 	}
 	node.Props = newProps
@@ -146,7 +146,7 @@ func (db *GraphDB) UpdEdge(source, target, rel string, props map[string]any, del
 		return err
 	}
 	line := fmt.Sprintf("+%s|%s|%s|%s", source, target, rel, string(bytes))
-	if err := db.appendLine("edges.wal", line); err != nil {
+	if err := db.appendLines("edges.wal", line); err != nil {
 		return err
 	}
 	targetEdge.Props = newProps
@@ -168,12 +168,11 @@ func (db *GraphDB) DelNode(id string) error {
 			edgeTombstones = append(edgeTombstones, fmt.Sprintf("-%s|%s|%s", e.Source, e.Target, e.Rel))
 		}
 	}
-	if err := db.appendLine("edges.wal", edgeTombstones...); err != nil {
+	if err := db.appendLines("edges.wal", edgeTombstones...); err != nil {
 		return err
 	}
-
 	line := fmt.Sprintf("-%s", id)
-	if err := db.appendLine("nodes.wal", line); err != nil {
+	if err := db.appendLines("nodes.wal", line); err != nil {
 		return err
 	}
 	for _, e := range db.OutEdges[id] {
@@ -205,7 +204,7 @@ func (db *GraphDB) DelEdge(source, target, rel string) error {
 		return fmt.Errorf("edge %s -> %s (%s) not found", source, target, rel)
 	}
 	line := fmt.Sprintf("-%s|%s|%s", source, target, rel)
-	if err := db.appendLine("edges.wal", line); err != nil {
+	if err := db.appendLines("edges.wal", line); err != nil {
 		return err
 	}
 	db.OutEdges[source] = delEdgeFromSlice(db.OutEdges[source], source, target, rel)

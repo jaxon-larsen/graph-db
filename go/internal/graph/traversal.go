@@ -71,7 +71,6 @@ func (db *GraphDB) MatchEdges(source, target, rel string, where map[string]any) 
 			matches = append(matches, edge)
 		}
 	}
-
 	if source != "" {
 		for _, edge := range db.OutEdges[source] {
 			checkEdge(edge)
@@ -177,14 +176,11 @@ func (db *GraphDB) ShortestPath(from, to string) ([]*Node, error) {
 	if from == to {
 		return []*Node{db.Nodes[from]}, nil
 	}
-
 	parent := map[string]string{from: ""}
 	queue := []string{from}
-
 	for len(queue) > 0 {
 		curr := queue[0]
 		queue = queue[1:]
-
 		if curr == to {
 			var pathIDs []string
 			for at := to; at != ""; at = parent[at] {
@@ -197,7 +193,6 @@ func (db *GraphDB) ShortestPath(from, to string) ([]*Node, error) {
 			}
 			return nodePath, nil
 		}
-
 		for _, edge := range db.OutEdges[curr] {
 			if _, visited := parent[edge.Target]; !visited {
 				parent[edge.Target] = curr

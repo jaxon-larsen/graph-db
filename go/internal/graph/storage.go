@@ -21,7 +21,7 @@ func readLines(path string) ([]string, error) {
 }
 
 // Writes one or more lines to a file
-func (db *GraphDB) appendLine(filename string, lines ...string) error {
+func (db *GraphDB) appendLines(filename string, lines ...string) error {
 	if len(lines) == 0 {
 		return nil
 	}
