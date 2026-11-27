@@ -31,7 +31,7 @@ We were not completely satisfied with the number of different brackets that all 
 (addEdge :from <identifier 1> :to <identifier 2> :rel <relation> :props (<props>))
 ```
 
-This nested parenthesis style is superficially similar to s-expressions, most famously used by the Lisp family of programming languages. There several some differences, such as:
+This nested parenthesis style is superficially similar to s-expressions, most famously used by the Lisp family of programming languages. There are some differences, such as:
 * We use named keyword arguments that can appear in any order, while s-expressions generally rely on positional arguments.
 * S-expressions evaluate recursively, while our nested parentheses are simply used to group information.
 The similarities that do exist influenced our decision to use Racket for the second phase of the project. 
