@@ -22,20 +22,21 @@
      (error 'validate-identifier "~a contains a forbidden character" name)]))
 
 (define (update-props old-props props del-keys) ; duplicated logic across update functions
-  (let ([props-after-del (for/fold ([h old-props]) ; remove all del-keys from props
-                                   ([k del-keys])
+  (let ([props-after-del (for/fold ([h (or old-props (hash))]) ; remove all del-keys from props
+                                   ([k (or del-keys '())])
                            (hash-remove h k))])
     (for/fold ([h props-after-del]) ; overwrite with new props
-              ([(k v) (in-hash props)])
+              ([(k v) (in-hash (or props (hash)))])
       (hash-set h k v))))
 
 (define (add-node db id props)
   (validate-identifier "node id" id)
   (if (hash-has-key? (graph-db-nodes db) id) ; db has id?
       (error 'add-node "node ~a already exists" id) ; yes: error
-      (let* ([new-node (node id props)] ; no:
+      (let* ([p (or props (hash))] ; protection in case props are #f
+             [new-node (node id p)] ; no:
              [new-nodes (hash-set (graph-db-nodes db) id new-node)]) ; makes new id:struct hash with new node
-        (append-lines db "nodes.wal" (list (format "+~a|~a" id (props->json props))))
+        (append-lines db "nodes.wal" (list (format "+~a|~a" id (props->json p))))
         (struct-copy graph-db db [nodes new-nodes])))) ; copies and returns db with nodes replaced
 
 (define (add-edge db source target rel props)
@@ -53,7 +54,8 @@
             (hash-ref (graph-db-out-edges db) source '())) ; this: list of outgoing from source
      (error 'add-edge "edge ~a -> ~a (~a) already exists" source target rel)] ; if #t, error
     [else ; we're good
-     (let* ([new-edge (edge source target rel props)] ; replacement edge struct
+     (let* ([p (or props (hash))]
+            [new-edge (edge source target rel p)] ; replacement edge struct
             [new-in-edges (hash-update (graph-db-in-edges db) ; new hash table with
                                        target ; updated target
                                        (lambda (lst) (cons new-edge lst)) ; that has had new-edge `cons`ed to it
@@ -62,7 +64,7 @@
                                         source
                                         (lambda (lst) (cons new-edge lst))
                                         '())])
-       (append-lines db "edges.wal" (list (format "+~a|~a|~a|~a" source target rel (props->json props))))
+       (append-lines db "edges.wal" (list (format "+~a|~a|~a|~a" source target rel (props->json p))))
        (struct-copy graph-db db ; creates new, updated db
          [out-edges new-out-edges] ; replacing old with new
          [in-edges new-in-edges]))]))

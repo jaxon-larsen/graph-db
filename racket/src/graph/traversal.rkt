@@ -4,9 +4,10 @@
 (provide get-node get-edge dump match-nodes match-edges neighbors shortest-path)
 
 (define (matches-props? props where)
-  (for/and ([(k expected) (in-hash where)])
-    (and (hash-has-key? props k) ; check whether props has k and value matches expected
-         (equal? (hash-ref props k) expected)))) ; no JSON funniness needed!
+  (define p (or props (hash))) ; props but no #f
+  (for/and ([(k expected) (in-hash (or where (hash)))])
+    (and (hash-has-key? p k) ; check whether props has k and value matches expected
+         (equal? (hash-ref p k) expected)))) ; no JSON funniness needed!
 
 (define (get-node db id) ; gets the node, I guess
   (hash-ref (graph-db-nodes db) id #f))
@@ -26,15 +27,18 @@
             (matches-props? (node-props n) where)) pool))
 
 (define (match-edges db source target rel where)
+  (define s (or source "")) ; safe versions in case any are false
+  (define t (or target ""))
+  (define r (or rel ""))
   (define pool
-    (if (string=? source "") ; "" is truthy, so no if source
+    (if (string=? s "") ; "" is truthy, so no if source
         (append* (hash-values (graph-db-out-edges db))) ; combine all out-edges to list
-        (hash-ref (graph-db-out-edges db) source '()))) ; just the source pool
+        (hash-ref (graph-db-out-edges db) s '()))) ; just the source pool
   (filter (lambda (e) ; ensure target, rel, and props check
-            (and (or (string=? target "")
-                     (equal? (edge-target e) target))
-                 (or (string=? rel "")
-                     (equal? (edge-rel e) rel))
+            (and (or (string=? t "")
+                     (equal? (edge-target e) t))
+                 (or (string=? r "")
+                     (equal? (edge-rel e) r))
                  (matches-props? (edge-props e) where)))
           pool))
 
