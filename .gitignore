@@ -1,7 +1,7 @@
 *.wal
 *.exe
 compiled/
-/doc/
+doc/
 *~
 \#*
 .\#*
