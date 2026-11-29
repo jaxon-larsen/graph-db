@@ -1,13 +1,12 @@
 #lang racket
 
-(require "../parser/ast.rkt" "../parser/lexer.rkt" "../parser/token.rkt" "../parser/parser.rkt")
+(require "../parser/ast.rkt" "../parser/lexer.rkt" "../parser/token.rkt" "../parser/parser.rkt" "../graph/traversal.rkt" "../graph/crud.rkt" "../graph/format.rkt" "../graph/storage.rkt")
 
 (provide run-command run-commands process-command (struct-out cmd-result))
 
 (struct cmd-result (nodes edges status db))
 
-
-; Run a command on the db and return the nodes, edges, and status
+; Run a command on the db and return cmd-result
 (define (run-command db node)
   (match node
     [(list-node (list)) (error "Error empty <command>")]
@@ -35,7 +34,7 @@
                                        [else (error "Error expected <command>")])]
     [else (error "Error unenclosed token")]))
 
-; Parse str and run all commands
+; Parse str and run all commands then return updated db
 (define (run-commands db str)
   (let* ([tkns (tokenize str)]
          [ast-list (parse tkns 0)])
@@ -43,22 +42,22 @@
         (error "Expected [<command>...]")
         (run-ast-list db ast-list))))
 
-; Parse str and run 1 command error if more than 1
+; Parse str and run 1 command error if more than 1 then return updated db
 (define (process-command db str)
   (let* ([tkns (tokenize str)]
          [ast-list (parse tkns 0)]
          [count (length ast-list)])
-    (match count
-      [0 (error "Expected [<command>...]")]
-      [1 (run-ast-list db ast-list)]
+    (match ast-list
+      [(list) (error "Expected [<command>...]")]
+      [(list cmd) (run-command db cmd)]
       [else (error (format "Expected 1 <command> got ~a" count))])))
 
-; Loop through ast-list and run each command
+; Loop through ast-list and run each command then return the updated db
 (define (run-ast-list db ast-list)
   (match ast-list
-    [(list) (void)]
-    [(cons first rest) (run-command db first)
-                       (run-ast-list db rest)]))
+    [(list) db]
+    [(cons first rest) (let ([new-db (run-command db first)])
+                         (run-ast-list new-db rest))]))
 
 ; Return a new db to use
 (define (use path)
@@ -77,7 +76,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":id" ":props"))
              (<= (length children) 5))
-        (display "addNode")
+        (let ([new-db (add-node db id props)])
+          (cmd-result #f #f (format "Added node [~a]" id) new-db))
         (error "Error too many arguments"))))
 
 ; Validate args and run addEdge
@@ -89,7 +89,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel" ":props"))
              (<= (length children) 9))
-        (display "addEdge")
+        (let ([new-db (add-edge db from to rel props)])
+          (cmd-result #f #f (format "Added edge ~a -[~a]-> ~a" from rel to) new-db))
         (error "Error too many arguments"))))
 
 ; Validate args and run updNode
@@ -101,7 +102,8 @@
     (if (and (validate-keywords children (list ":id" ":props" ":del"))
              (<= (length children) 7))
         (if (or props del-keys)
-            (display "updNode")
+            (let ([new-db (upd-node db id props del-keys)])
+              (cmd-result #f #f (format "Updated node ~a" (format-node (get-node new-db id)) new-db)))
             (error "Error :props or :del is required"))
         (error "Error too many arguments"))))
 
@@ -116,7 +118,8 @@
     (if (and (validate-keywords children (list ":from" ":to" ":rel" ":props" ":del"))
              (<= (length children) 11))
         (if (or props del-keys)
-            (display "updEdge")
+            (let ([new-db (upd-edge db from to rel props del-keys)])
+              (cmd-result #f #f (format "Updated edge ~a" (format-edge (get-edge new-db from to rel)))))
             (error "Error :props or :del is required"))
         (error "Error too many arguments"))))
 
@@ -126,7 +129,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":id"))
              (<= (length children) 3))
-        (display "delNode")
+        (let ([new-db (del-node db id)])
+          (cmd-result #f #f (format "Deleted node [~a]" id) new-db))
         (error "Error too many arguments"))))
 
 ; Validate args and run delEdge
@@ -137,16 +141,18 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel"))
              (<= (length children) 7))
-        (display "delEdge")
+        (let ([new-db (del-edge from to rel)])
+          (cmd-result #f #f (format "Deleted edge ~a -[~a]-> ~a" from to rel) new-db))
         (error "Error too many arguments"))))
 
 ; Validate args and run matchNodes
-(define (run-match-nodes db node)
+(define (run-match-nodes db node [source #f])
   (let ([where (get-props node ":where")]
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":where"))
              (<= (length children) 3))
-        (display "matchNodes")
+        (let ([nodes (match-nodes db source where)])
+          (cmd-result nodes #f (format-node-list nodes) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run matchEdges
@@ -158,7 +164,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel" ":where"))
              (<= (length children) 9))
-        (display "matchEdges")
+        (let ([edges (match-edges db #f from to rel where)])
+          (cmd-result #f edges (format-edge-list edges) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run getNode
@@ -167,7 +174,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":id"))
              (<= (length children) 3))
-        (display "getNode")
+        (let ([node (get-node db id)])
+          (cmd-result node #f (format-node node) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run getEdge
@@ -178,7 +186,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel"))
              (<= (length children) 7))
-        (display "getEdge")
+        (let ([edge (get-edge db from to rel)])
+          (cmd-result #f edge (format-edge edge) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run path
@@ -188,11 +197,12 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to"))
              (<= (length children) 5))
-        (display "path")
+        (let ([nodes (shortest-path from to)])
+          (cmd-result nodes #f (format-path nodes) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run neighbors
-(define (run-neighbors db node)
+(define (run-neighbors db node [source #f])
   (let ([id (get-key-value-string node ":id")]
         [depth (get-key-value-int node ":depth")]
         [direction (get-key-value-string node ":direction")]
@@ -200,18 +210,46 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":id" ":depth" ":direction" ":rel"))
              (<= (length children) 9))
-        (display "neighbors")
+        (let ([nodes (neighbors db id direction rel depth)])
+          (cmd-result nodes #f (format-neighbors nodes)))
         (error "Error too many arguments"))))
 
 ; Validate args and run query
 (define (run-query db node)
-  (display "query"))
+  (match node
+    [(list-node (list)) (error "Error empty <command>")]
+    [(list-node (list (sym-node "query"))) (error "Error expected <match command> in <query command>")]
+    [(list-node (list* (sym-node "query") cmd modifiers))
+     (match cmd
+       [(list-node (list* (sym-node cmd-type) _))
+        (if (member cmd-type (list "getNode" "matchNodes" "path" "neighbors"))
+            (let ([nodes (query-modify db modifiers (let ([first-match (cmd-result-nodes (run-command db cmd))])
+                                                      (if (list? first-match)
+                                                          first-match
+                                                          (list first-match))))])
+              (cmd-result nodes #f (format-results nodes) db))                                                                                 
+              (error "Error expected <match command> in <query command>"))]
+[else (error "Error unenclosed token")])]
+[else (error "Error invalid <query command>")]))
+
+
+(define (query-modify db modifiers nodes)
+  (match modifiers
+    [(list) nodes]
+    [(list* mod modifiers) (match mod
+                             [(list-node (list* (sym-node "matchNodes") args)) (match (run-match-nodes db mod nodes)
+                                                                                 [(cmd-result nodes _ _ _) (query-modify db modifiers nodes)])]
+                             [(list-node (list* (sym-node "neighbors") args)) (match (run-neighbors db mod nodes)
+                                                                                [(cmd-result nodes _ _ _) (query-modify db modifiers nodes)])]
+                             [(list-node (list* (sym-node name) args)) (error (format "Error invalid <modifier command> ~a" name))]
+                             [else (error "Error expected <modifier command> in <query command>")])]))
 
 ; Validate args and run compact
 (define (run-compact db node)
   (if (> (length (list-node-children node)) 1)
       (error "Error too many arguments")
-      (display "compact")))
+      (begin (compact db)
+             (cmd-result #f #f "Database compacted successfully." db))))
 
 ; Validate args and run use
 (define (run-use db node)
@@ -219,7 +257,8 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":path"))
              (<= (length children) 3))
-        (display "use")
+        (let ([new-db (open path)])
+          (cmd-result #f #f (format "Using database at: ~a" path) new-db))
         (error "Error too many arguments"))))
 
 ; Validate args and run execute
@@ -228,20 +267,24 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":path"))
              (<= (length children) 3))
-        (display "execute")
+        (if (file-exists? path)
+            (cmd-result #f #f (format "Running file ~a..." path) (run-commands db (file->string path)))
+            (error (format "Error unable to open file ~a" path)))
         (error "Error too many arguments"))))
 
 ; Validate args and run dump
 (define (run-dump db node)
   (if (> (length (list-node-children node)) 1)
       (error "Error too many arguments")
-      (display "dump")))
+      (let-values ([(nodes edges) (dump db)])
+        (cmd-result nodes edges (format "~a\n~a" (format-node-list nodes) (format-edge-list edges)) db))))
 
 ; Validate args and run wipe
 (define (run-wipe db node)
   (if (> (length (list-node-children node)) 1)
       (error "Error too many arguments")
-      (display "wipe")))
+      (let ([new-db (wipe db)])
+        (cmd-result #f #f "DESTROYED IT ALL" new-db))))
 
 ; Helper functions
 
@@ -298,18 +341,18 @@
       [else (find-key node key-name (+ idx 1))])))
 
 
-; Get value and return it or empty string
+; Get value and return it or false
 (define (get-key-value-string node key-name)
   (match (with-handlers ([exn:fail? (lambda (_) (error (format "Error expected ~a <string>" key-name)))])
-                         (find-key node key-name 0))
+           (find-key node key-name 0))
     [(string-node str) str]
-    [#f ""]
+    [#f #f]
     [else (error "Error expected <string>")]))
 
 ; Get value and return it or 0
 (define (get-key-value-int node key-name)
   (match (with-handlers ([exn:fail? (lambda (_) (error (format "Error expected ~a int" key-name)))])
-                         (find-key node key-name 0))
+           (find-key node key-name 0))
     [(number-node v) (let ([i (get-number v)])
                        (if (exact-integer? i)
                            i

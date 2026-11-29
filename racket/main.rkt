@@ -6,7 +6,7 @@
 (define (run-repl)
   (displayln "Welcome to the Graph DB CLI! Get started with (help).")
   (with-handlers ([exn:break?
-                   (lambda (_e)
+                   (lambda (_)
                      (newline)
                      (exit 0))])
     (repl-loop (open "db"))))
@@ -14,11 +14,11 @@
 ; Handle looping for repl
 (define (repl-loop db)
   (define result (read-one-command db))
-  (cond [(cmd-result? result)
-         (when (non-empty-string? (cmd-result-status result)) ; when command runs
-           (displayln (cmd-result-status result))) ; print message
-         (repl-loop (cmd-result-db result))] ; use new db
-        [else (repl-loop db)])) ; use unchanged db
+  (match result
+    [(cmd-result _ _ status next-db)
+     (when status (displayln status))
+     (repl-loop next-db)]
+    [else (repl-loop db)]))
 
 ; Run a single command
 (define (read-one-command db [acc ""])
