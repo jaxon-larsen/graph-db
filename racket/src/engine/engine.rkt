@@ -56,7 +56,7 @@
 (define (run-ast-list db ast-list)
   (match ast-list
     [(list) db]
-    [(cons first rest) (let ([new-db (run-command db first)])
+    [(cons first rest) (let ([new-db (cmd-result-db (run-command db first))])
                          (run-ast-list new-db rest))]))
 
 ; Return a new db to use
@@ -103,7 +103,7 @@
              (<= (length children) 7))
         (if (or props del-keys)
             (let ([new-db (upd-node db id props del-keys)])
-              (cmd-result #f #f (format "Updated node ~a" (format-node (get-node new-db id)) new-db)))
+              (cmd-result #f #f (format "Updated node ~a" (format-node (get-node new-db id))) new-db))
             (error "Error :props or :del is required"))
         (error "Error too many arguments"))))
 
@@ -119,7 +119,7 @@
              (<= (length children) 11))
         (if (or props del-keys)
             (let ([new-db (upd-edge db from to rel props del-keys)])
-              (cmd-result #f #f (format "Updated edge ~a" (format-edge (get-edge new-db from to rel)))))
+              (cmd-result #f #f (format "Updated edge ~a" (format-edge (get-edge new-db from to rel))) new-db))
             (error "Error :props or :del is required"))
         (error "Error too many arguments"))))
 
@@ -141,7 +141,7 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel"))
              (<= (length children) 7))
-        (let ([new-db (del-edge from to rel)])
+        (let ([new-db (del-edge db from to rel)])
           (cmd-result #f #f (format "Deleted edge ~a -[~a]-> ~a" from to rel) new-db))
         (error "Error too many arguments"))))
 
@@ -164,7 +164,7 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to" ":rel" ":where"))
              (<= (length children) 9))
-        (let ([edges (match-edges db #f from to rel where)])
+        (let ([edges (match-edges db from to rel where)])
           (cmd-result #f edges (format-edge-list edges) db))
         (error "Error too many arguments"))))
 
@@ -197,7 +197,7 @@
         [children (list-node-children node)])
     (if (and (validate-keywords children (list ":from" ":to"))
              (<= (length children) 5))
-        (let ([nodes (shortest-path from to)])
+        (let ([nodes (shortest-path db from to)])
           (cmd-result nodes #f (format-path nodes) db))
         (error "Error too many arguments"))))
 
