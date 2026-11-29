@@ -203,15 +203,21 @@
 
 ; Validate args and run neighbors
 (define (run-neighbors db node [source #f])
-  (let ([id (get-key-value-string node ":id")]
-        [depth (get-key-value-int node ":depth")]
-        [direction (get-key-value-string node ":direction")]
-        [rel (get-key-value-string node ":rel")]
-        [children (list-node-children node)])
+  (let* ([id (get-key-value-string node ":id")]
+         [depth (or (get-key-value-int node ":depth") 1)]
+         [direction (or (get-key-value-string node ":direction") "both")]
+         [rel (or (get-key-value-string node ":rel") "")]
+         [children (list-node-children node)]
+         [start-nodes (if source ; check if a source is provided
+                          source ; if yes, it got its nodes from a query pipeline
+                          (let ([n (and id (get-node db id))]) ; if not, look up node by :id
+                            (if n
+                                (list n)
+                                (error 'neighbors "node ~a not found" id))))])
     (if (and (validate-keywords children (list ":id" ":depth" ":direction" ":rel"))
              (<= (length children) 9))
-        (let ([nodes (neighbors db id direction rel depth)])
-          (cmd-result nodes #f (format-neighbors nodes)))
+        (let ([nodes (neighbors db start-nodes direction rel depth)])
+          (cmd-result nodes #f (format-neighbors nodes) db))
         (error "Error too many arguments"))))
 
 ; Validate args and run query

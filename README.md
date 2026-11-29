@@ -4,7 +4,7 @@ Authors: Joshua Slaugh and Jaxon Larsen
 
 ## Background
 
-Welcome to our graph database project! We have completed the imperative implementation and are getting started on the functional one.
+Welcome to our graph database project!
 
 A graph database is just a fancier version of a graph data structure with persistence. We've also created a query language to interact with the database. There are nodes, which have properties (like "type"), and edges that connect nodes and also have properites (like "weight"). The database engine manipulates and traverses these nodes and edges. View our model in code [here](go/internal/graph/model.go).
 
@@ -37,6 +37,22 @@ To run Racket tests:
 ```bash
 cd racket
 raco test tests
+```
+
+### Generating Documentation
+
+For Go:
+```bash
+cd go
+go doc -all ./internal/graph
+go doc -all ./internal/engine
+go doc -all ./internal/parser
+```
+
+For Racket:
+```bash
+cd racket
+raco scribble --htmls --dest doc scribblings/graph_db_racket.scrbl
 ```
 
 ### Example Queries
@@ -93,12 +109,22 @@ While running, the program stores the graph in memory. [CRUD](go/internal/graph/
 │   ├── 📁scribblings
 │   │   └── graph_db_racket.scrbl
 │   ├── 📁src
+│   │   ├── 📁engine
+│   │   │   └── engine.rkt
+│   │   ├── 📁graph
+│   │   │   ├── crud.rkt
+│   │   │   ├── format.rkt
+│   │   │   ├── model.rkt
+│   │   │   ├── storage.rkt
+│   │   │   └── traversal.rkt
 │   │   └── 📁parser
 │   │       ├── ast.rkt
 │   │       ├── lexer.rkt
 │   │       ├── parser.rkt
 │   │       └── token.rkt
 │   ├── 📁tests
+│   │   ├── 📁engine
+│   │   │   └── engine_test.rkt
 │   │   └── 📁parser
 │   │       ├── lexer_test.rkt
 │   │       └── parser_test.rkt
@@ -119,14 +145,6 @@ Before starting the project, we ensured that we had a robust idea of what we wer
 * Chaining commands together with `query` and allowing for keywords in any order led to many function rewrites.
 * Staying in scope and not adding a bunch of new things.
 
-## Go
-
-* Go is fast to run and quick to compile, making iteration easy.
-* A strict compiler and linter that catch problems like misnamed variables early on.
-* Go's syntax is simple with very few keywords.
-* Strong typing makes defining data structures and AST processing easy.
-* A lot of boilerplate for error catching.
-
 ## Limitations
 
 * Although we have a few good tests, overall coverage is spotty. 
@@ -137,5 +155,4 @@ Before starting the project, we ensured that we had a robust idea of what we wer
 
 ## Next Steps
 
-* Functional implementation.
 * Giving the query language and engine cool names.
