@@ -1,0 +1,18 @@
+(addNode :id "a" :props (:name "Alice" :role "CEO" :level 99))
+(addNode :id "b" :props (:name "Bob" :role "Manager" :level 42))
+(addNode :id "c" :props (:name "Charlie" :role "Unemployed Dude" :level 1))
+(addNode :id "d")
+(addNode :id "e" :props (:name "Eve" :role "Janitor" :level 3 :active true))
+
+(addEdge :from "a" :to "b" :rel "bosses around" :props (:since 2021 :rating 0))
+(addEdge :from "a" :to "c" :rel "grinds on the face of" :props (:since 2023 :rating 4))
+(addEdge :from "b" :to "c" :rel "makes fun of because unemployed" :props (:frequency "daily"))
+(addEdge :from "c" :to "d" :rel "wonders if dead because no props")
+(addEdge :from "b" :to "e" :rel "brags about how many levels higher" :props (:loudness 100))
+
+(updNode :id "b" :props (:level 41))
+(updEdge :from "a" :to "b" :rel "bosses around" :props (:rating 5))
+(updNode :id "e" :props (:alive true))
+
+(delEdge :from "c" :to "d" :rel "wonders if dead because no props")
+(delNode :id "e")

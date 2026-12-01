@@ -1,0 +1,9 @@
+*.wal
+*.exe
+compiled/
+doc/
+*~
+\#*
+.\#*
+*-autorec*
+.DS_Store
